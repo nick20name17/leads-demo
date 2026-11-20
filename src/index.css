@@ -1,0 +1,776 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* ─── Fonts ───
+   Inter Variable, latin + latin-ext only — hand-inlined from
+   @fontsource-variable/inter (the package's bare index.css ships 7
+   unicode-range subsets: cyrillic×2, greek×2, vietnamese too — scripts this
+   app never renders). unicode-range keeps latin-ext from downloading unless a
+   European name actually needs it. The url()s are relative on purpose: Vite
+   resolves and hashes filesystem-relative asset refs in the entry CSS. */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+/* Metric-matched fallback so the pre-swap render (font-display: swap) has
+   near-identical line boxes — no reflow when Inter lands. Values are the
+   published next-font/fontaine adjustments for Inter over Arial. */
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial');
+  size-adjust: 107.4%;
+  ascent-override: 90.2%;
+  descent-override: 22.48%;
+  line-gap-override: 0%;
+}
+
+/* ─── Inlined from shadcn/tailwind.css (ejected to drop the CLI dependency) ─── */
+
+/* Custom variants */
+@custom-variant data-open {
+  &:where([data-state='open']),
+  &:where([data-open]:not([data-open='false'])) {
+    @slot;
+  }
+}
+
+@custom-variant data-closed {
+  &:where([data-state='closed']),
+  &:where([data-closed]:not([data-closed='false'])) {
+    @slot;
+  }
+}
+
+@custom-variant data-checked {
+  &:where([data-state='checked']),
+  &:where([data-checked]:not([data-checked='false'])) {
+    @slot;
+  }
+}
+
+@custom-variant data-unchecked {
+  &:where([data-state='unchecked']),
+  &:where([data-unchecked]:not([data-unchecked='false'])) {
+    @slot;
+  }
+}
+
+@custom-variant data-selected {
+  &:where([data-selected='true']) {
+    @slot;
+  }
+}
+
+@custom-variant data-disabled {
+  &:where([data-disabled='true']),
+  &:where([data-disabled]:not([data-disabled='false'])) {
+    @slot;
+  }
+}
+
+@custom-variant data-active {
+  &:where([data-state='active']),
+  &:where([data-active]:not([data-active='false'])) {
+    @slot;
+  }
+}
+
+@custom-variant data-horizontal {
+  &:where([data-orientation='horizontal']) {
+    @slot;
+  }
+}
+
+@custom-variant data-vertical {
+  &:where([data-orientation='vertical']) {
+    @slot;
+  }
+}
+
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility custom-scrollbar {
+  /* The global `* { scrollbar-width: thin }` (base layer) makes Chromium ignore
+     every ::-webkit-scrollbar rule. Reset to the initial `auto` here so the
+     webkit pseudo-elements below are honored again. */
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    cursor: pointer;
+    border-radius: 4px;
+    background-color: color-mix(in srgb, var(--color-text-tertiary) 55%, transparent);
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in srgb, var(--color-text-tertiary) 80%, transparent);
+  }
+}
+
+/* ─── End inlined shadcn/tailwind.css ─── */
+
+@custom-variant dark (&:is(.dark *));
+
+/* While a phone's on-screen keyboard is up (see hooks/use-keyboard-open). */
+@custom-variant keyboard-open (&:is([data-keyboard='open'] *));
+
+/* Override browser autofill background */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--background) inset;
+  -webkit-text-fill-color: var(--foreground);
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* ─── Design System: Linear-Dense + Apple Colors ─── */
+
+:root {
+  /* Background */
+  --background: #ffffff;
+  --foreground: #1a1a1e;
+  --bg-secondary: #f5f5f6;
+  --bg-tertiary: #fafaf9;
+  --bg-hover: #f0eff1;
+  --bg-active: #e8e7eb;
+
+  /* Card / Surface */
+  --card: #ffffff;
+  --card-foreground: #1a1a1e;
+  --surface-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 0 0 1px rgba(0, 0, 0, 0.02);
+
+  /* Popover / Dropdown */
+  --popover: #ffffff;
+  --popover-foreground: #1a1a1e;
+  --dropdown-shadow: 0 6px 24px rgba(0, 0, 0, 0.07), 0 1px 4px rgba(0, 0, 0, 0.04);
+
+  /* Text — muted tiers hold WCAG AA (≥4.5:1 on white) so secondary content
+     stays legible on low-contrast/older screens:
+     secondary 7.7:1 · tertiary 5.3:1 · quaternary 4.6:1 */
+  --text-secondary: #52525a;
+  --text-tertiary: #6b6b74;
+  --text-quaternary: #74747d;
+
+  /* Primary / Accent — Apple Blue */
+  --primary: #007aff;
+  --primary-foreground: #ffffff;
+  --accent: #007aff;
+  --accent-foreground: #ffffff;
+  --accent-bg: rgba(0, 122, 255, 0.07);
+
+  /* Secondary */
+  --secondary: #f5f5f6;
+  --secondary-foreground: #1a1a1e;
+
+  /* Muted */
+  --muted: #f5f5f6;
+  --muted-foreground: #65656d;
+
+  /* Border */
+  --border: #e6e5eb;
+  --border-light: #f0eff4;
+  --input: #e0dfe5;
+  --ring: #007aff;
+
+  /* Destructive */
+  --destructive: #ff3b30;
+
+  /* Success / Warning — role tokens, not palette values.
+     The AI organizer was reaching for text-emerald-600 (3.65:1 on white) and
+     text-amber-600 (3.20:1), both under the 4.5:1 floor for body text, and
+     each component was patching dark mode by hand. These hold AA on both
+     canvases: light 5.36:1 and 5.03:1 on white, dark 9.32:1 and 10.49:1 on
+     the dark canvas. */
+  --success: #007a55;
+  --warning: #bb4d00;
+  /* Critical is not --destructive: #ff3b30 is 3.44:1 on white, fine for a
+     filled button and under the floor for the sentence that explains why a
+     suggestion cannot be applied at all. 5.76:1 here, 6.63:1 on dark. */
+  --critical: #c22a1f;
+
+  /* Nav (frosted glass) */
+  --nav-bg: rgba(255, 255, 255, 0.82);
+  --nav-blur: saturate(180%) blur(20px);
+
+  /* Semantic: Status */
+  --status-default: #8e8e93;
+  --status-backlog: #c7c7cc;
+  --status-todo: #8e8e93;
+  --status-inprogress: #007aff;
+  --status-test: #af52de;
+  --status-done: #34c759;
+
+  /* Semantic: Order status (ARINV.STATUS). Themed, unlike the raw hexes the
+     dashboard used to carry: these dots sit on both surfaces. 'X' and 'P' are
+     both paid and deliberately share one green. */
+  --order-status-sales-order: #f59e0b;
+  --order-status-outstanding: #3b82f6;
+  --order-status-paid: #10b981;
+  --order-status-voided: #ef4444;
+  --order-status-hold: #94a3b8;
+  --order-status-archived: #6b7280;
+
+  /* Semantic: Priority */
+  --priority-low: #34c759;
+  --priority-medium: #ffcc00;
+  --priority-high: #ff9500;
+  --priority-urgent: #ff3b30;
+
+  /* Chart */
+  --chart-1: #007aff;
+  --chart-2: #34c759;
+  --chart-3: #ff9500;
+  --chart-4: #af52de;
+  --chart-5: #ff3b30;
+
+  /* Radius */
+  --radius: 0.625rem;
+
+  /* Sidebar — subtle warm gray */
+  --sidebar: #f2f1f4;
+  --sidebar-foreground: #1a1a1e;
+  --sidebar-primary: #007aff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e8e7ec;
+  --sidebar-accent-foreground: #1a1a1e;
+  --sidebar-border: transparent;
+  --sidebar-ring: #007aff;
+
+  /* Page canvas — matches sidebar */
+  --page-canvas: #f2f1f4;
+
+  /* Roles */
+  --role-superadmin: oklch(0.65 0.2 330);
+  --role-admin: oklch(0.55 0.2 260);
+  --role-sale: oklch(0.65 0.18 145);
+  --role-manager: oklch(0.7 0.15 55);
+  --role-driver: oklch(0.62 0.13 215);
+  --role-receiver: oklch(0.58 0.15 255);
+  --role-shipping: oklch(0.6 0.13 190);
+}
+
+.dark {
+  /* Background */
+  --background: #161618;
+  --foreground: #ececee;
+  --bg-secondary: #1e1e20;
+  --bg-tertiary: #1a1a1c;
+  --bg-hover: #2c2c2e;
+  --bg-active: #333336;
+
+  /* Card / Surface */
+  --card: #1e1e20;
+  --card-foreground: #ececee;
+  --surface-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+
+  /* Popover / Dropdown */
+  --popover: #252528;
+  --popover-foreground: #ececee;
+  --dropdown-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.2);
+
+  /* Text — muted tiers hold WCAG AA (≥4.5:1 on the dark canvas):
+     secondary 7.5:1 · tertiary 5.3:1 · quaternary 4.75:1 */
+  --text-secondary: #ababb0;
+  --text-tertiary: #8f8f95;
+  --text-quaternary: #86868d;
+
+  /* Primary / Accent — Apple Blue (dark) */
+  --primary: #0a84ff;
+  --primary-foreground: #ffffff;
+  --accent: #0a84ff;
+  --accent-foreground: #ffffff;
+  --accent-bg: rgba(10, 132, 255, 0.14);
+
+  /* Secondary */
+  --secondary: #232326;
+  --secondary-foreground: #ececee;
+
+  /* Muted */
+  --muted: #232326;
+  --muted-foreground: #a0a0a5;
+
+  /* Border */
+  --border: #2e2e32;
+  --border-light: #262628;
+  --input: #2e2e32;
+  --ring: #0a84ff;
+
+  /* Destructive */
+  --destructive: #ff453a;
+
+  /* Success / Warning — the light-theme pair inverted, not reused: #007a55
+     falls to 3.37:1 on this canvas. These read 9.32:1 and 10.49:1. */
+  --success: #00d492;
+  --warning: #ffb900;
+  --critical: #ff6b60;
+
+  /* Nav (frosted glass) */
+  --nav-bg: rgba(22, 22, 24, 0.78);
+  --nav-blur: saturate(180%) blur(20px);
+
+  /* Semantic: Status */
+  --status-default: #8e8e93;
+  --status-backlog: #48484a;
+  --status-todo: #8e8e93;
+  --status-inprogress: #0a84ff;
+  --status-test: #bf5af2;
+  --status-done: #30d158;
+
+  /* Semantic: Order status — one step lighter, so the dots keep their bite
+     against the dark surface. */
+  --order-status-sales-order: #fbbf24;
+  --order-status-outstanding: #60a5fa;
+  --order-status-paid: #34d399;
+  --order-status-voided: #f87171;
+  --order-status-hold: #a1a1aa;
+  --order-status-archived: #9ca3af;
+
+  /* Semantic: Priority */
+  --priority-low: #30d158;
+  --priority-medium: #ffd60a;
+  --priority-high: #ff9f0a;
+  --priority-urgent: #ff453a;
+
+  /* Chart */
+  --chart-1: #0a84ff;
+  --chart-2: #30d158;
+  --chart-3: #ff9f0a;
+  --chart-4: #bf5af2;
+  --chart-5: #ff453a;
+
+  /* Sidebar — blends with page gray */
+  --sidebar: #1e1e20;
+  --sidebar-foreground: #ececee;
+  --sidebar-primary: #0a84ff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #2c2c2e;
+  --sidebar-accent-foreground: #ececee;
+  --sidebar-border: transparent;
+  --sidebar-ring: #0a84ff;
+
+  /* Page canvas — matches sidebar */
+  --page-canvas: #1e1e20;
+
+  /* Roles */
+  --role-superadmin: oklch(0.75 0.18 330);
+  --role-admin: oklch(0.65 0.18 260);
+  --role-sale: oklch(0.72 0.16 145);
+  --role-manager: oklch(0.78 0.14 55);
+  --role-driver: oklch(0.74 0.12 215);
+  --role-receiver: oklch(0.7 0.14 255);
+  --role-shipping: oklch(0.72 0.11 190);
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', 'Inter Fallback', sans-serif;
+
+  /* Core colors */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-critical: var(--critical);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Design system extended colors */
+  --color-bg-secondary: var(--bg-secondary);
+  --color-bg-tertiary: var(--bg-tertiary);
+  --color-bg-hover: var(--bg-hover);
+  --color-bg-active: var(--bg-active);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-tertiary: var(--text-tertiary);
+  --color-text-quaternary: var(--text-quaternary);
+  --color-border-light: var(--border-light);
+  --color-accent-bg: var(--accent-bg);
+
+  /* Status colors */
+  --color-status-backlog: var(--status-backlog);
+  --color-status-todo: var(--status-todo);
+  --color-status-inprogress: var(--status-inprogress);
+  --color-status-test: var(--status-test);
+  --color-status-done: var(--status-done);
+
+  /* Priority colors */
+  --color-priority-low: var(--priority-low);
+  --color-priority-medium: var(--priority-medium);
+  --color-priority-high: var(--priority-high);
+  --color-priority-urgent: var(--priority-urgent);
+
+  /* Chart */
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* Sidebar */
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Page canvas */
+  --color-page-canvas: var(--page-canvas);
+
+  /* Roles */
+  --color-role-superadmin: var(--role-superadmin);
+  --color-role-admin: var(--role-admin);
+  --color-role-sale: var(--role-sale);
+  --color-role-manager: var(--role-manager);
+  --color-role-driver: var(--role-driver);
+  --color-role-receiver: var(--role-receiver);
+  --color-role-shipping: var(--role-shipping);
+
+  /* Radius */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+}
+
+/* ─── Keyframes ─── */
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* A narrow band, because this MULTIPLIES the skeleton's own bg-foreground/10:
+   1 → 0.6 lands it between 10% and 6% of the foreground, which is a visible
+   placeholder at both ends of the cycle. The old 0.5 → 0.2 dropped it to 3%
+   and then 2%, so the pulse spent its whole time invisible and a loading list
+   looked like an empty one. Breathing is the signal; disappearing is not. */
+@keyframes skeletonPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+/* 2s matches Tailwind's built-in animate-pulse, which carries the same "loading"
+   meaning elsewhere — mismatched periods visibly beat against each other. */
+.animate-skeleton-pulse {
+  animation: skeletonPulse 2s ease-in-out infinite;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+/* Opacity-only twin of the entrance keyframes, swapped in under
+   prefers-reduced-motion so the crossfade survives without the travel. */
+@keyframes fadeOnly {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Staggered list item animation — use style={{ animationDelay: `${i * 0.04}s` }} */
+.animate-fade-in-up {
+  animation: fadeInUp 0.2s var(--ease-enter) both;
+}
+
+/* Travel-free twin for full-page wrappers: a page frame must never slide, only
+   the content inside it does. */
+.animate-fade-in {
+  animation: fadeOnly 0.2s var(--ease-enter) both;
+}
+
+/* ─── Premium list load: easing token, entrance ─── */
+
+:root {
+  /* ─── Motion system ───
+     Three curves cover every case; pick by intent, never default ease-out:
+     --ease        micro-interactions (hovers, presses, toggles): fast start,
+                   calm settle, no bounce (Linear-grade).
+     --ease-enter  entrances (page/section loads, reveals): decelerating
+                   quint-out with a long gentle landing.
+     --ease-move   things that travel between positions (the nav pill,
+                   accordions): symmetric in-out so departure and arrival
+                   feel equally weighted. */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* One-shot row entrance ("type in"). Applied via the .list-row-enter class so
+   prefers-reduced-motion can disable it; the per-row delay is set inline. */
+@keyframes typeIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.list-row-enter {
+  animation: typeIn 0.15s var(--ease-enter) both;
+}
+
+/* Dashboard bar chart: bars grow from their leading edge on mount — momentum
+   toward the value, compositor-only (scaleX). Stagger via inline animationDelay. */
+@keyframes growBar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-grow-bar {
+  transform-origin: left center;
+  animation: growBar 0.3s var(--ease-enter) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* tw-animate-css ships no reduced-motion handling and drives every overlay in
+     the app. It composes its enter/exit keyframes from these properties, so
+     zeroing the movement ones here reaches dialogs, sheets, dropdowns, popovers,
+     selects and tooltips at once. --tw-*-opacity is deliberately untouched: the
+     fade is the half that aids comprehension. */
+  *,
+  *::before,
+  *::after {
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-enter-scale: 1 !important;
+    --tw-enter-rotate: 0 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-exit-rotate: 0 !important;
+  }
+  /* Keep the crossfade that explains the state change; drop the 3-6px travel.
+     The page pane itself already fades without travel. */
+  .list-row-enter,
+  .animate-fade-in-up {
+    animation-name: fadeOnly;
+  }
+  /* The bar chart encodes its value in the scale, so a partial version would lie.
+     Dropping the animation entirely (shorthand, so the fill mode goes too) leaves
+     the bar with no transform at all — its natural full width, the finished state.
+     Do NOT narrow this to `animation-name: none`: that keeps the `both` fill and
+     would pin the bar to a resolved keyframe value instead. */
+  .animate-grow-bar {
+    animation: none;
+  }
+  /* A skeleton's pulse is a loading indicator, not a transition — there is no
+     state change to explain, so drop it outright. The static bg-foreground/6
+     still reads as a placeholder. */
+  .animate-skeleton-pulse {
+    animation: none;
+  }
+}
+
+/* iOS Safari auto-zooms any focused text field whose font-size is < 16px, and
+   the zoom sticks after blur, shifting the layout out of the viewport. Force
+   16px on touch devices (primary pointer can't hover); pointer/desktop keeps
+   the designed size. Unlayered so it beats the `text-[13px]` utilities on the
+   many bespoke inputs that hardcode a small size — the shared <Input> is
+   already 16px on mobile via `text-base`. Pinch-zoom stays enabled. */
+@media (hover: none) {
+  input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']):not(
+      [type='file']
+    ),
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* ─── Base ─── */
+
+@layer base {
+  * {
+    @apply border-border tabular-nums underline-offset-4;
+  }
+
+  html {
+    @apply font-sans;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    /* App-shell feel on phones: no rubber-band bounce behind fixed panes,
+       no grey flash on tap, and no font inflation in landscape. */
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* A theme swap must be instant — tweening every colour at once reads as a
+     smear. `theme.tsx` drops `.theme-ready` for the frame it repaints in, so the
+     kill is gated on that class being ABSENT rather than applied unconditionally;
+     boot has no class either, which keeps the first-paint flash guard.
+     The kill must stay !important to reach vaul's inline drag transitions, and
+     `html:not(.theme-ready) *` outranks any single class, so it wins during the
+     swap without a second rule trying to undo it. */
+  html:not(.theme-ready),
+  html:not(.theme-ready) * {
+    transition-property: none !important;
+  }
+
+  /* Controls, not content: no long-press text selection, no iOS callout, and no
+     double-tap-zoom wait before `click`. Body text stays selectable. */
+  button,
+  [role='button'],
+  .select-none {
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  button {
+    @apply cursor-pointer;
+  }
+
+  /* One-shot page enter on initial mount (hard load / sign-in). The pane
+     lives in the persistent _authenticated layout and never remounts, so
+     route-to-route swaps are instant — deliberate, after view transitions
+     were removed. */
+  [data-slot='page-content'] {
+    animation: pageEnter 160ms var(--ease-enter) both;
+  }
+
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    @apply m-0 appearance-none;
+  }
+
+  /* Thin scrollbars globally */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: var(--color-border);
+    border-radius: 3px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--color-text-tertiary);
+  }
+
+  /* Selection */
+  ::selection {
+    background: rgba(0, 122, 255, 0.25);
+    color: inherit;
+  }
+  .dark ::selection {
+    background: rgba(10, 132, 255, 0.35);
+    color: inherit;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--text-tertiary) 30%, transparent);
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--text-tertiary) 50%, transparent);
+  }
+}
+
+/* Unlayered + higher specificity so they beat maplibre-gl's stylesheet —
+   the popup chrome is rendered by our own card inside MapPopup */
+.maplibregl-popup .maplibregl-popup-content {
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+.maplibregl-popup .maplibregl-popup-tip {
+  display: none !important;
+}
