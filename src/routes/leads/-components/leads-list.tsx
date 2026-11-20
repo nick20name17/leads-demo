@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
-import { useDeferredValue, useState } from 'react'
+import { useDeferredValue, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { LEAD_QUERY_KEYS, getLeadOwnersQuery, getLeadsQuery } from '@/api/lead/query'
@@ -23,6 +23,7 @@ import { getErrorMessage } from '@/helpers/error'
 import { cn } from '@/lib/utils'
 
 import { LeadRowItem } from './lead-row'
+import { RetryButton } from './retry-button'
 
 const PAGE_SIZE = 50
 
@@ -68,12 +69,13 @@ export const LeadsList = ({
       ? { owner: owner === 'none' ? 'none' : Number(owner) }
       : {})
   }
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch, isFetching } = useQuery({
     ...getLeadsQuery(projectId, filters),
     placeholderData: keepPreviousData
   })
   const { data: owners = [] } = useQuery({ ...getLeadOwnersQuery(projectId), enabled: canBulk })
 
+  const searchInput = useRef<HTMLInputElement>(null)
   const reassign = useMutation({
     mutationFn: () =>
       leadService.reassign([...selected], assignTo === 'none' ? null : Number(assignTo), projectId),
@@ -81,6 +83,8 @@ export const LeadsList = ({
       toast.success(`${moved} lead${moved === 1 ? '' : 's'} reassigned`)
       setSelected(new Set())
       setAssignTo('')
+      // The bulk bar (and the button just pressed) goes away.
+      searchInput.current?.focus()
       await queryClient.invalidateQueries({ queryKey: LEAD_QUERY_KEYS.all() })
     },
     onError: error => toast.error(getErrorMessage(error))
@@ -107,6 +111,7 @@ export const LeadsList = ({
         <div className='relative w-full sm:w-64'>
           <Search className='pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-text-tertiary' />
           <Input
+            ref={searchInput}
             value={search}
             placeholder='Name, phone, email, town'
             aria-label='Search leads'
@@ -161,8 +166,8 @@ export const LeadsList = ({
           </Select>
         )}
         {data && (
-          <span className='ml-auto text-[12px] text-text-tertiary tabular-nums'>
-            {data.count} leads
+          <span role='status' className='ms-auto text-[12px] text-text-tertiary tabular-nums'>
+            {data.count} lead{data.count === 1 ? '' : 's'}
           </span>
         )}
       </div>
@@ -191,7 +196,7 @@ export const LeadsList = ({
             Reassign
           </Button>
           <Button size='sm' variant='ghost' onClick={() => setSelected(new Set())}>
-            Clear
+            Clear selection
           </Button>
         </div>
       )}
@@ -203,12 +208,15 @@ export const LeadsList = ({
           ))}
         </div>
       ) : isError ? (
-        <PageEmpty
-          compact
-          icon={ILeads}
-          title="Couldn't load the leads"
-          description='Try again in a minute.'
-        />
+        <div role='alert'>
+          <PageEmpty
+            compact
+            icon={ILeads}
+            title="Couldn't load the leads"
+            description='Check your connection, then try again.'
+            action={<RetryButton onRetry={refetch} busy={isFetching} />}
+          />
+        </div>
       ) : leads.length === 0 ? (
         <PageEmpty
           compact

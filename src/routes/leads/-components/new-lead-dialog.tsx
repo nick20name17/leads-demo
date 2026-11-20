@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { isAxiosError } from 'axios'
 import { Search, X } from 'lucide-react'
-import { useDeferredValue, useState } from 'react'
+import { useDeferredValue, useRef, useState } from 'react'
 
 import { getCustomersQuery } from '@/api/customer/query'
 import type { Customer } from '@/api/customer/schema'
@@ -34,6 +34,21 @@ import {
 } from './next-contact-picker'
 
 type Form = Omit<CreateLeadPayload, 'next_contact_at' | 'next_contact_has_time'>
+
+/** The contact fields, each with a visible label (a placeholder vanishes on typing). */
+const NAME_FIELDS: [
+  'first_name' | 'last_name' | 'phone' | 'email' | 'town' | 'state',
+  string,
+  string,
+  string
+][] = [
+  ['first_name', 'First name', 'given-name', 'text'],
+  ['last_name', 'Last name', 'family-name', 'text'],
+  ['phone', 'Phone', 'tel', 'tel'],
+  ['email', 'Email', 'email', 'email'],
+  ['town', 'Town', 'address-level2', 'text'],
+  ['state', 'State', 'address-level1', 'text']
+]
 
 const EMPTY: Form = {
   source: 'phone',
@@ -94,41 +109,46 @@ const CustomerSearch = ({
     <div>
       {/* The icon centres on the input alone, not on the input plus results. */}
       <div className='relative'>
-        <Search className='pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-text-tertiary' />
+        <Search className='pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-text-tertiary' />
         <Input
           value={text}
           placeholder='Existing EBMS customer? Search by name or ID'
           aria-label='Search EBMS customers'
-          className='pl-8'
+          className='ps-8'
           onChange={e => setText(e.target.value)}
         />
       </div>
       {search.length >= 2 && (
         <div className='mt-1 max-h-48 overflow-y-auto rounded-md border border-border'>
-          {results.length === 0 ? (
-            <div className='px-3 py-2 text-[12.5px] text-text-tertiary'>
-              {isFetching ? 'Searching…' : 'No customer found. Type the person in below.'}
-            </div>
-          ) : (
-            results.map(c => (
-              <button
-                key={c.autoid}
-                type='button'
-                className='flex w-full items-baseline gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-bg-hover'
-                onClick={() => {
-                  onPick(c)
-                  setText('')
-                }}
-              >
-                <span className='font-medium'>
-                  {[c.f_name, c.l_name].filter(Boolean).join(' ')}
-                </span>
-                <span className='text-[12px] text-text-tertiary'>
-                  {[c.id, c.city].filter(Boolean).join(' · ')}
-                </span>
-              </button>
-            ))
-          )}
+          <p
+            role='status'
+            className={cn(
+              'px-3 py-2 text-[12px] text-text-tertiary',
+              results.length > 0 && 'sr-only'
+            )}
+          >
+            {isFetching
+              ? 'Searching…'
+              : results.length
+                ? `${results.length} customer${results.length === 1 ? '' : 's'} found`
+                : 'No customer found. Type the person in below.'}
+          </p>
+          {results.map(c => (
+            <button
+              key={c.autoid}
+              type='button'
+              className='flex w-full items-baseline gap-2 px-3 py-1.5 text-start text-[13px] hover:bg-bg-hover'
+              onClick={() => {
+                onPick(c)
+                setText('')
+              }}
+            >
+              <span className='font-medium'>{[c.f_name, c.l_name].filter(Boolean).join(' ')}</span>
+              <span className='text-[12px] text-text-tertiary'>
+                {[c.id, c.city].filter(Boolean).join(' · ')}
+              </span>
+            </button>
+          ))}
         </div>
       )}
     </div>
@@ -154,12 +174,15 @@ export const NewLeadDialog = ({
   const [form, setForm] = useState<Form>(EMPTY)
   const [next, setNext] = useState<NextValue>(EMPTY_NEXT)
   const [duplicate, setDuplicate] = useState<DuplicateLeadResponse['lead'] | null>(null)
+  const [tried, setTried] = useState(false)
+  const firstName = useRef<HTMLInputElement>(null)
   const set = (patch: Partial<Form>) => setForm(prev => ({ ...prev, ...patch }))
 
   const reset = () => {
     setForm(EMPTY)
     setNext(EMPTY_NEXT)
     setDuplicate(null)
+    setTried(false)
   }
 
   const create = useMutation({
@@ -178,7 +201,16 @@ export const NewLeadDialog = ({
   })
 
   const hasName = !!(form.first_name.trim() || form.last_name.trim() || form.company?.trim())
-  const canSave = hasName && nextIsValid(next) && !create.isPending
+  const missing = [
+    ...(hasName ? [] : ['add a first name, last name or company']),
+    ...(nextIsValid(next) ? [] : ['pick a next contact date'])
+  ]
+  // Save stays enabled: pressing it says what's missing instead of a dead button.
+  const submit = () => {
+    setTried(true)
+    if (!hasName) firstName.current?.focus()
+    if (missing.length === 0) create.mutate()
+  }
   const errorText = create.isError && !duplicate ? getErrorMessage(create.error) : null
 
   return (
@@ -207,10 +239,10 @@ export const NewLeadDialog = ({
                 type='button'
                 aria-pressed={form.source === value}
                 className={cn(
-                  'h-8 rounded-md border px-3 text-[13px] transition-[color,background-color,border-color,scale] duration-80 active:scale-96',
+                  'h-8 rounded-md border px-3 text-[13px] font-medium transition-[color,background-color,border-color,scale] duration-80 active:scale-96 sm:h-7',
                   form.source === value
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border hover:bg-bg-hover'
+                    ? 'border-text-tertiary bg-bg-active text-foreground'
+                    : 'border-border text-text-secondary hover:bg-bg-hover'
                 )}
                 onClick={() =>
                   set({ source: value, contact_kind: value === 'walk_in' ? 'visit' : 'call' })
@@ -245,67 +277,63 @@ export const NewLeadDialog = ({
               </Button>
             </div>
           ) : (
-            <CustomerSearch projectId={projectId} onPick={c => set(fromCustomer(c))} />
+            <CustomerSearch
+              projectId={projectId}
+              onPick={c => {
+                set(fromCustomer(c))
+                // The search box goes away; carry on in the form.
+                requestAnimationFrame(() => firstName.current?.focus())
+              }}
+            />
           )}
 
           <div className='grid grid-cols-2 gap-2'>
-            <Input
-              aria-label='First name'
-              placeholder='First name'
-              value={form.first_name}
-              onChange={e => set({ first_name: e.target.value })}
-            />
-            <Input
-              aria-label='Last name'
-              placeholder='Last name'
-              value={form.last_name}
-              onChange={e => set({ last_name: e.target.value })}
-            />
-            <Input
-              aria-label='Phone'
-              placeholder='Phone'
-              type='tel'
-              value={form.phone}
-              onChange={e => set({ phone: e.target.value })}
-            />
-            <Input
-              aria-label='Email'
-              placeholder='Email'
-              type='email'
-              value={form.email}
-              onChange={e => set({ email: e.target.value })}
-            />
-            <Input
-              aria-label='Town'
-              placeholder='Town'
-              value={form.town}
-              onChange={e => set({ town: e.target.value })}
-            />
-            <Input
-              aria-label='State'
-              placeholder='State'
-              value={form.state}
-              onChange={e => set({ state: e.target.value })}
-            />
+            {NAME_FIELDS.map(([key, label, autoComplete, type]) => (
+              <div
+                key={key}
+                className={cn(
+                  'flex flex-col gap-1',
+                  (key === 'email' || key === 'phone') && 'col-span-2'
+                )}
+              >
+                <Label htmlFor={`new-lead-${key}`} className='text-[12px] text-text-secondary'>
+                  {label}
+                </Label>
+                <Input
+                  id={`new-lead-${key}`}
+                  ref={key === 'first_name' ? firstName : undefined}
+                  type={type}
+                  autoComplete={autoComplete}
+                  aria-invalid={tried && !hasName && (key === 'first_name' || key === 'last_name')}
+                  aria-describedby={tried && missing.length ? 'new-lead-missing' : undefined}
+                  value={form[key]}
+                  onChange={e => set({ [key]: e.target.value })}
+                />
+              </div>
+            ))}
           </div>
 
           <div>
-            <Label htmlFor='new-lead-note' className='text-[12.5px]'>
+            <Label htmlFor='new-lead-note' className='text-[12px] text-text-secondary'>
               What did they want?
             </Label>
             <Textarea
               id='new-lead-note'
               rows={3}
               className='mt-1'
-              placeholder='e.g. Wants a price on a 12x16, ready in spring.'
+              placeholder='e.g. Wants a price on a 12×16, ready in spring.'
               value={form.note}
               onChange={e => set({ note: e.target.value })}
             />
           </div>
 
           <div>
-            <Label id='new-lead-next' className='text-[12.5px]'>
-              Next contact <span className='text-red-600'>*</span>
+            <Label id='new-lead-next' className='text-[12px] text-text-secondary'>
+              Next contact{' '}
+              <span aria-hidden className='text-critical'>
+                *
+              </span>
+              <span className='sr-only'>(required)</span>
             </Label>
             <div className='mt-1'>
               <NextContactPicker id='new-lead-next' value={next} onChange={setNext} />
@@ -315,7 +343,7 @@ export const NewLeadDialog = ({
           {duplicate && (
             <div
               role='alert'
-              className='rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[13px]'
+              className='rounded-md border border-warning/40 bg-warning/8 px-3 py-2 text-[13px]'
             >
               This person already has an open lead
               {duplicate.owner ? ` with ${duplicate.owner}` : ''}.{' '}
@@ -333,8 +361,13 @@ export const NewLeadDialog = ({
               )}
             </div>
           )}
+          {tried && missing.length > 0 && (
+            <div id='new-lead-missing' role='alert' className='text-[13px] text-critical'>
+              To save: {missing.join(' and ')}.
+            </div>
+          )}
           {errorText && (
-            <div role='alert' className='text-[13px] text-red-600'>
+            <div role='alert' className='text-[13px] text-critical'>
               {errorText}
             </div>
           )}
@@ -343,7 +376,7 @@ export const NewLeadDialog = ({
           <Button variant='outline' onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button disabled={!canSave} onClick={() => create.mutate()}>
+          <Button disabled={create.isPending} onClick={submit}>
             Save lead
           </Button>
         </DialogFooter>

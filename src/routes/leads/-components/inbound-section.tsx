@@ -16,9 +16,9 @@ import { ChipListEditor } from './chip-list-editor'
 import { formatDay, formatTime } from './lead-format'
 
 const STATUS: Record<LeadInboxEmail['parse_status'], { label: string; chip: string }> = {
-  ok: { label: 'Lead', chip: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400' },
-  needs_review: { label: 'Check it', chip: 'bg-amber-500/12 text-amber-600 dark:text-amber-400' },
-  rejected: { label: 'Refused', chip: 'bg-red-500/12 text-red-600 dark:text-red-400' }
+  ok: { label: 'Lead', chip: 'bg-success/8 text-success' },
+  needs_review: { label: 'Check it', chip: 'bg-warning/6 text-warning' },
+  rejected: { label: 'Refused', chip: 'bg-critical/8 text-critical' }
 }
 
 const inboxNote = (e: LeadInboxEmail) => {
@@ -73,13 +73,13 @@ export const InboundSection = ({
 
   return (
     <section className='border-t border-border pt-6'>
-      <h3 className='text-[14px] font-semibold'>ShedPro emails</h3>
-      <p className='mt-0.5 text-[13px] text-text-tertiary'>
+      <h2 className='text-[14px] font-semibold'>ShedPro emails</h2>
+      <p className='mt-0.5 max-w-prose text-[13px] text-pretty text-text-tertiary'>
         Have ShedPro send its "New Request" emails to this address too. Each one becomes a lead, or
         joins the person's open lead.
       </p>
       <div className='mt-2 flex flex-wrap items-center gap-2'>
-        <code className='flex h-7 items-center rounded-md border border-border bg-bg-hover px-2.5 text-[13px] select-all'>
+        <code className='flex min-h-7 max-w-full min-w-0 items-center rounded-md border border-border bg-bg-hover px-2.5 py-1 text-[13px] break-all select-all'>
           {inbound.address}
         </code>
         <Button size='sm' variant='outline' onClick={copy}>
@@ -95,7 +95,7 @@ export const InboundSection = ({
       <Label htmlFor='inbound-senders' className='mt-4 block text-[13px] font-medium'>
         Accept emails only from
       </Label>
-      <p className='mt-0.5 text-[13px] text-text-tertiary'>
+      <p className='mt-0.5 max-w-prose text-[13px] text-pretty text-text-tertiary'>
         The From address ShedPro's emails come from. Emails from anyone else are kept here but never
         become leads.
       </p>
@@ -122,7 +122,7 @@ export const InboundSection = ({
         Save senders
       </Button>
 
-      <h4 className='mt-5 text-[13px] font-medium'>Last emails</h4>
+      <h3 className='mt-5 text-[13px] font-medium'>Last emails</h3>
       {inbound.recent.length === 0 ? (
         <p className='mt-1 text-[13px] text-text-tertiary'>None yet.</p>
       ) : (
@@ -134,13 +134,13 @@ export const InboundSection = ({
             >
               <span
                 className={cn(
-                  'shrink-0 rounded px-1.5 py-0.5 text-[11.5px] font-medium',
+                  'shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium',
                   STATUS[e.parse_status].chip
                 )}
               >
                 {STATUS[e.parse_status].label}
               </span>
-              <span className='min-w-0 flex-1 truncate'>
+              <span className='min-w-32 flex-1 basis-40 wrap-break-word'>
                 {e.request_number ? `#${e.request_number} · ` : ''}
                 {e.subject || e.from}
               </span>

@@ -34,10 +34,10 @@ const OUTCOMES: { value: ContactOutcome; label: string; icon: typeof Clock; on: 
     value: 'working',
     label: 'Still working it',
     icon: Clock,
-    on: 'border-primary bg-primary text-primary-foreground'
+    on: 'border-text-tertiary bg-bg-active text-foreground'
   },
-  { value: 'won', label: 'Won', icon: Trophy, on: 'border-emerald-600 bg-emerald-600 text-white' },
-  { value: 'lost', label: 'Lost', icon: XCircle, on: 'border-red-600 bg-red-600 text-white' }
+  { value: 'won', label: 'Won', icon: Trophy, on: 'border-success bg-success text-white' },
+  { value: 'lost', label: 'Lost', icon: XCircle, on: 'border-critical bg-critical text-white' }
 ]
 
 /**
@@ -119,7 +119,7 @@ export const LogContactCard = ({
         rows={3}
         className='mt-2'
         aria-label='What happened?'
-        placeholder='What happened? e.g. Not ready until spring, wants a price on the 12x16 instead.'
+        placeholder='What happened? e.g. Not ready until spring, wants a price on the 12×16 instead.'
         value={note}
         onChange={e => setNote(e.target.value)}
       />
@@ -132,8 +132,8 @@ export const LogContactCard = ({
             type='button'
             aria-pressed={outcome === o.value}
             className={cn(
-              'flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12.5px] font-medium transition-[color,background-color,border-color,scale] duration-80 active:scale-96',
-              outcome === o.value ? o.on : 'border-border hover:bg-bg-hover'
+              'flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12.5px] font-medium transition-[color,background-color,border-color,scale] duration-80 active:scale-96 sm:h-7',
+              outcome === o.value ? o.on : 'border-border text-text-secondary hover:bg-bg-hover'
             )}
             onClick={() => setOutcome(o.value)}
           >
@@ -145,16 +145,27 @@ export const LogContactCard = ({
 
       {outcome === 'working' && (
         <div className='mt-3'>
-          <Label id='log-next' className='text-[12.5px]'>
-            Next contact <span className='text-red-600'>*</span>
+          <Label id='log-next' className='text-[12px] text-text-secondary'>
+            Next contact{' '}
+            <span aria-hidden className='text-critical'>
+              *
+            </span>
+            <span className='sr-only'>(required)</span>
           </Label>
           <div className='mt-1'>
-            <NextContactPicker id='log-next' value={next} onChange={setNext} />
+            <NextContactPicker
+              id='log-next'
+              value={next}
+              onChange={setNext}
+              describedBy='log-next-hint'
+            />
           </div>
           <p
+            id='log-next-hint'
+            role='status'
             className={cn(
               'mt-1.5 text-[12px]',
-              next.date && !ok ? 'text-red-600' : 'text-text-tertiary'
+              next.date && !ok ? 'text-critical' : 'text-text-tertiary'
             )}
           >
             {next.date
@@ -167,8 +178,12 @@ export const LogContactCard = ({
       )}
       {outcome === 'lost' && (
         <div className='mt-3'>
-          <Label className='text-[12.5px]'>
-            Reason <span className='text-red-600'>*</span>
+          <Label className='text-[12px] text-text-secondary'>
+            Reason{' '}
+            <span aria-hidden className='text-critical'>
+              *
+            </span>
+            <span className='sr-only'>(required)</span>
           </Label>
           <div className='mt-1'>
             {lead.lost_reasons.length ? (

@@ -6,6 +6,8 @@ import { ILeads } from '@/components/ds'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
+import { RetryButton } from './retry-button'
+
 const COLUMNS = [
   { key: 'open', label: 'Open' },
   { key: 'new', label: 'New' },
@@ -17,16 +19,19 @@ const COLUMNS = [
 
 /** The manager's view: each rep's open, overdue and due leads (Example 5). */
 export const TeamView = ({ projectId }: { projectId: number | null }) => {
-  const { data, isLoading, isError } = useQuery(getLeadTeamQuery(projectId))
+  const { data, isLoading, isError, refetch, isFetching } = useQuery(getLeadTeamQuery(projectId))
   if (isLoading) return <Skeleton className='mt-4 h-40 w-full rounded-lg' />
   if (isError || !data) {
     return (
-      <PageEmpty
-        compact
-        icon={ILeads}
-        title="Couldn't load the team"
-        description='Try again in a minute.'
-      />
+      <div role='alert'>
+        <PageEmpty
+          compact
+          icon={ILeads}
+          title="Couldn't load the team"
+          description='Check your connection, then try again.'
+          action={<RetryButton onRetry={refetch} busy={isFetching} />}
+        />
+      </div>
     )
   }
   if (!data.length) {
@@ -39,44 +44,76 @@ export const TeamView = ({ projectId }: { projectId: number | null }) => {
       />
     )
   }
+  const cell = (row: (typeof data)[number], c: (typeof COLUMNS)[number]) =>
+    cn(
+      'tabular-nums',
+      'red' in c && c.red && row[c.key] > 0 && 'font-semibold text-critical',
+      row[c.key] === 0 && 'text-text-quaternary'
+    )
   return (
-    <div className='mt-4 overflow-x-auto rounded-lg border border-border'>
-      <table className='w-full text-[13px]'>
-        <thead>
-          <tr className='border-b border-border text-left text-[12px] text-text-tertiary'>
-            <th className='px-3.5 py-2 font-medium'>Rep</th>
-            {COLUMNS.map(c => (
-              <th key={c.key} className='px-3 py-2 text-right font-medium whitespace-nowrap'>
-                {c.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {data.map(row => (
-            <tr key={row.owner?.id ?? 'none'} className='border-b border-border last:border-b-0'>
-              <td className={cn('px-3.5 py-2 font-medium', !row.owner && 'text-text-tertiary')}>
-                {row.owner?.name ?? 'Unassigned'}
-              </td>
+    <>
+      {/* Narrow: one card per rep, so no column hides past a scroll edge. */}
+      <ul className='mt-4 flex flex-col gap-2 @2xl:hidden' aria-label='Leads per rep'>
+        {data.map(row => (
+          <li
+            key={row.owner?.id ?? 'none'}
+            className='rounded-lg border border-border px-3.5 py-2.5 text-[13px]'
+          >
+            <div className={cn('font-medium', !row.owner && 'text-text-tertiary')}>
+              {row.owner?.name ?? 'Unassigned'}
+            </div>
+            <dl className='mt-1.5 grid grid-cols-3 gap-x-3 gap-y-1'>
               {COLUMNS.map(c => (
-                <td
+                <div key={c.key} className='flex flex-col'>
+                  <dt className='text-[12px] text-text-tertiary'>{c.label}</dt>
+                  <dd className={cell(row, c)}>{row[c.key]}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+      <div className='mt-4 hidden rounded-lg border border-border @2xl:block'>
+        <table className='w-full text-[13px]'>
+          <caption className='sr-only'>Open leads per rep</caption>
+          <thead>
+            <tr className='border-b border-border text-start text-[12px] text-text-tertiary'>
+              <th scope='col' className='px-3.5 py-2 text-start font-medium'>
+                Rep
+              </th>
+              {COLUMNS.map(c => (
+                <th
                   key={c.key}
-                  className={cn(
-                    'px-3 py-2 text-right tabular-nums',
-                    'red' in c &&
-                      c.red &&
-                      row[c.key] > 0 &&
-                      'font-semibold text-red-600 dark:text-red-400',
-                    row[c.key] === 0 && 'text-text-quaternary'
-                  )}
+                  scope='col'
+                  className='px-3 py-2 text-end font-medium whitespace-nowrap'
                 >
-                  {row[c.key]}
-                </td>
+                  {c.label}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {data.map(row => (
+              <tr key={row.owner?.id ?? 'none'} className='border-b border-border last:border-b-0'>
+                <th
+                  scope='row'
+                  className={cn(
+                    'px-3.5 py-2 text-start font-medium',
+                    !row.owner && 'text-text-tertiary'
+                  )}
+                >
+                  {row.owner?.name ?? 'Unassigned'}
+                </th>
+                {COLUMNS.map(c => (
+                  <td key={c.key} className={cn('px-3 py-2 text-end', cell(row, c))}>
+                    {row[c.key]}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   )
 }

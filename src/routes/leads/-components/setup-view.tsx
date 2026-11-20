@@ -19,7 +19,11 @@ import { cn } from '@/lib/utils'
 import { useAuth } from '@/providers/auth'
 
 import { ChipListEditor } from './chip-list-editor'
+import { RetryButton } from './retry-button'
 import { InboundSection } from './inbound-section'
+
+const aliasMap = (settings: LeadSettings) =>
+  Object.fromEntries(settings.users.map(u => [u.id, u.aliases.join(', ')]))
 
 const splitAliases = (text: string) =>
   text
@@ -33,24 +37,28 @@ const splitAliases = (text: string) =>
  * lost reasons. Everything here is data, so nothing company-specific is code.
  */
 export const SetupView = ({ projectId }: { projectId: number | null }) => {
-  const { data, isLoading, isError, dataUpdatedAt } = useQuery(getLeadSettingsQuery(projectId))
+  const { data, isLoading, isError, refetch, isFetching } = useQuery(
+    getLeadSettingsQuery(projectId)
+  )
   if (isLoading) return <Skeleton className='mt-4 h-64 w-full rounded-lg' />
   if (isError || !data) {
     return (
-      <PageEmpty
-        compact
-        icon={ILeads}
-        title="Couldn't load the setup"
-        description='Try again in a minute.'
-      />
+      <div role='alert'>
+        <PageEmpty
+          compact
+          icon={ILeads}
+          title="Couldn't load the setup"
+          description='Check your connection, then try again.'
+          action={<RetryButton onRetry={refetch} busy={isFetching} />}
+        />
+      </div>
     )
   }
-  // Remount on fresh data so the form starts from what the server holds.
-  // The inbox saves on its own, so it sits outside the form: saving senders
-  // mustn't remount the form and drop its unsaved edits.
+  // The form is mounted once and keeps its own draft: saving the inbox (or a
+  // background refetch) must not drop unsaved edits. Its own save resets it.
   return (
     <div className='flex max-w-3xl flex-col gap-6 pt-4 pb-10'>
-      <SetupForm key={dataUpdatedAt} initial={data} projectId={projectId} />
+      <SetupForm initial={data} projectId={projectId} />
       <InboundSection inbound={data.inbound} projectId={projectId} />
     </div>
   )
@@ -65,9 +73,8 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
   const superadmin = !!user?.role && isSuperAdmin(user.role)
   const [draft, setDraft] = useState<LeadSettings>(initial)
   const [reasons, setReasons] = useState<string[]>(() => initial.lost_reasons)
-  const [aliasText, setAliasText] = useState<Record<number, string>>(() =>
-    Object.fromEntries(initial.users.map(u => [u.id, u.aliases.join(', ')]))
-  )
+  const [aliasText, setAliasText] = useState<Record<number, string>>(() => aliasMap(initial))
+  const [moved, setMoved] = useState('')
 
   const save = useMutation({
     mutationFn: (settings: LeadSettings) =>
@@ -86,6 +93,10 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
       ),
     onSuccess: async saved => {
       queryClient.setQueryData(LEAD_QUERY_KEYS.settings(projectId), saved)
+      // Start again from what the server kept (trimmed aliases, order).
+      setDraft(saved)
+      setReasons(saved.lost_reasons)
+      setAliasText(aliasMap(saved))
       toast.success('Leads setup saved')
       await queryClient.invalidateQueries({ queryKey: LEAD_QUERY_KEYS.owners(projectId) })
     },
@@ -99,13 +110,14 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
     if (!user) return
     users.splice(index + by, 0, user)
     setUsers(users)
+    setMoved(`${user.name} moved to position ${index + by + 1}`)
   }
 
   return (
     <div className='flex flex-col gap-6'>
       <section>
-        <h3 className='text-[14px] font-semibold'>Assigning new leads</h3>
-        <p className='mt-0.5 text-[13px] text-text-tertiary'>
+        <h2 className='text-[14px] font-semibold'>Assigning new leads</h2>
+        <p className='mt-0.5 max-w-prose text-[13px] text-pretty text-text-tertiary'>
           For leads from the website and ShedPro. A lead whose customer named a rep goes to that
           rep; a lead someone types in belongs to whoever typed it.
         </p>
@@ -121,10 +133,10 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
               type='button'
               aria-pressed={draft.assignment_mode === value}
               className={cn(
-                'rounded-md border px-3 py-1.5 text-[13px] transition-[color,background-color,border-color,scale] duration-80 active:scale-96',
+                'min-h-8 rounded-md border px-3 py-1 text-start text-[13px] transition-[color,background-color,border-color,scale] duration-80 active:scale-96',
                 draft.assignment_mode === value
-                  ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-border hover:bg-bg-hover'
+                  ? 'border-text-tertiary bg-bg-active text-foreground'
+                  : 'border-border text-text-secondary hover:bg-bg-hover'
               )}
               onClick={() => setDraft({ ...draft, assignment_mode: value })}
             >
@@ -132,11 +144,14 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
             </button>
           ))}
         </div>
+        <p role='status' className='sr-only'>
+          {moved}
+        </p>
       </section>
 
       <section>
-        <h3 className='text-[14px] font-semibold'>Reps</h3>
-        <p className='mt-0.5 text-[13px] text-text-tertiary'>
+        <h2 className='text-[14px] font-semibold'>Reps</h2>
+        <p className='mt-0.5 max-w-prose text-[13px] text-pretty text-text-tertiary'>
           The rotation goes down this list in order. Aliases are the other names customers use for a
           rep ("Joe", a full name in ShedPro notes), comma-separated. EBMS salesman codes come from
           each user's profile.
@@ -163,8 +178,8 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
                   }
                 />
                 <div className='min-w-0'>
-                  <div className='truncate text-[13px] font-medium'>{u.name}</div>
-                  <div className='truncate text-[11.5px] text-text-tertiary'>
+                  <div className='text-[13px] font-medium wrap-break-word'>{u.name}</div>
+                  <div className='text-[12px] wrap-break-word text-text-tertiary'>
                     {[u.role, u.salesmen.length ? `EBMS ${u.salesmen.join(', ')}` : null]
                       .filter(Boolean)
                       .join(' · ')}
@@ -182,7 +197,7 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
                 <Button
                   size='icon-sm'
                   variant='ghost'
-                  aria-label='Move up'
+                  aria-label={`Move ${u.name} up`}
                   disabled={i === 0}
                   onClick={() => move(i, -1)}
                 >
@@ -191,7 +206,7 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
                 <Button
                   size='icon-sm'
                   variant='ghost'
-                  aria-label='Move down'
+                  aria-label={`Move ${u.name} down`}
                   disabled={i === draft.users.length - 1}
                   onClick={() => move(i, 1)}
                 >
@@ -201,13 +216,16 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
             </div>
           ))}
         </div>
+        <p role='status' className='sr-only'>
+          {moved}
+        </p>
       </section>
 
       <section>
         <Label htmlFor='lost-reasons' className='text-[14px] font-semibold'>
           Lost reasons
         </Label>
-        <p className='mt-0.5 text-[13px] text-text-tertiary'>
+        <p className='mt-0.5 max-w-prose text-[13px] text-pretty text-text-tertiary'>
           The company's own list, word for word and in its order: the same reasons its EBMS
           proposals use. Drag to reorder.
         </p>
@@ -239,7 +257,7 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
             <Label htmlFor='ebms-write-back' className='text-[14px] font-semibold'>
               Write to EBMS
             </Label>
-            <p className='mt-0.5 text-[13px] text-text-tertiary'>
+            <p className='mt-0.5 max-w-prose text-[13px] text-pretty text-text-tertiary'>
               A lead's next contact date goes to its open EBMS proposals as the contact date, and
               Lost closes them with the reason. This writes to the company's live EBMS. Only
               superadmins see this.

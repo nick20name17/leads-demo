@@ -7,8 +7,8 @@ import { cn } from '@/lib/utils'
 import { STATUS_META, contactLine, formatNext, telHref, whenLabel } from './lead-format'
 
 const TONE = {
-  blue: 'text-blue-600 dark:text-blue-400',
-  red: 'text-red-600 dark:text-red-400',
+  blue: 'text-foreground font-semibold',
+  red: 'text-critical',
   muted: 'text-text-tertiary'
 }
 
@@ -36,8 +36,7 @@ export const LeadRowItem = ({
   return (
     <div
       className={cn(
-        'flex items-center gap-2 border-b border-border px-3.5 last:border-b-0 hover:bg-bg-hover @2xl:px-4',
-        done && 'opacity-60'
+        'flex items-center gap-2 border-b border-border px-3.5 last:border-b-0 hover:bg-bg-hover @2xl:px-4'
       )}
     >
       {leading}
@@ -48,7 +47,13 @@ export const LeadRowItem = ({
       >
         <div className='min-w-0 flex-1'>
           <div className='flex flex-wrap items-center gap-x-2 gap-y-0.5'>
-            <span className='min-w-0 truncate text-[13.5px] font-medium text-foreground'>
+            <span
+              className={cn(
+                'min-w-0 truncate text-[13px] font-medium',
+                done ? 'text-text-secondary' : 'text-foreground'
+              )}
+              title={lead.display_name}
+            >
               {lead.display_name}
             </span>
             {mode === 'list' && (
@@ -56,17 +61,17 @@ export const LeadRowItem = ({
                 {meta.label}
               </span>
             )}
-            <span className='text-[11.5px] text-text-tertiary'>{lead.source_label}</span>
+            <span className='text-[12px] text-text-tertiary'>{lead.source_label}</span>
           </div>
-          <div className='mt-0.5 truncate text-[12px] text-text-tertiary'>
+          <div className='mt-0.5 truncate text-[12px] text-text-tertiary' title={line || undefined}>
             {[showOwner ? (lead.owner?.name ?? 'Unassigned') : null, line]
               .filter(Boolean)
               .join(' · ') || ' '}
           </div>
         </div>
-        <div className='shrink-0 text-right text-[12.5px] font-medium tabular-nums'>
+        <div className='shrink-0 text-end text-[12px] font-medium tabular-nums'>
           {done ? (
-            <Check className='size-4 text-emerald-600' aria-label='Done today' />
+            <Check className='size-4 text-success' aria-label='Done today' />
           ) : when ? (
             <span className={TONE[when.tone]}>{when.text}</span>
           ) : (

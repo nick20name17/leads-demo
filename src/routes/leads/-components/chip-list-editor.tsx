@@ -1,7 +1,7 @@
 import { DragDropProvider } from '@dnd-kit/react'
 import { useSortable } from '@dnd-kit/react/sortable'
 import { GripVertical, Plus, X } from 'lucide-react'
-import { type ReactNode, type Ref, useState } from 'react'
+import { type ReactNode, type Ref, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -38,6 +38,7 @@ export const ChipListEditor = ({
   invalid?: (typed: string) => string | null
 }) => {
   const [text, setText] = useState('')
+  const input = useRef<HTMLInputElement>(null)
   const typed = normalize(text.trim())
   const taken = typed !== '' && value.some(v => v.toLowerCase() === typed.toLowerCase())
   const problem = !typed
@@ -51,7 +52,11 @@ export const ChipListEditor = ({
     onChange([...value, typed])
     setText('')
   }
-  const remove = (item: string) => onChange(value.filter(v => v !== item))
+  const remove = (item: string) => {
+    onChange(value.filter(v => v !== item))
+    // The chip (and its button) is gone: keep focus in the editor.
+    input.current?.focus()
+  }
 
   return (
     <div className='mt-2 flex flex-col gap-2'>
@@ -69,6 +74,7 @@ export const ChipListEditor = ({
       <div className='flex max-w-md items-center gap-2'>
         <Input
           id={id}
+          ref={input}
           value={text}
           placeholder={placeholder}
           aria-invalid={problem ? true : undefined}
@@ -88,11 +94,9 @@ export const ChipListEditor = ({
           Add
         </Button>
       </div>
-      {problem && (
-        <p id={`${id}-problem`} className='text-[12.5px] text-destructive'>
-          {problem}
-        </p>
-      )}
+      <p id={`${id}-problem`} role='status' className='text-[12px] text-critical empty:hidden'>
+        {problem}
+      </p>
     </div>
   )
 }
@@ -160,16 +164,16 @@ const Chip = ({
   <li
     ref={itemRef}
     className={cn(
-      'flex h-7 items-center rounded-md border border-border bg-background text-[13px]',
-      !children && 'pl-1.5',
+      'flex min-h-7 max-w-full items-stretch rounded-md border border-border bg-background text-[13px]',
+      !children && 'ps-1.5',
       dragging && 'opacity-60'
     )}
   >
     {children}
-    <span className='px-1'>{item}</span>
+    <span className='min-w-0 self-center px-1 py-1 wrap-break-word'>{item}</span>
     <button
       type='button'
-      className='flex h-full items-center rounded-r-md pr-1.5 pl-1 text-text-tertiary transition-colors duration-80 hover:bg-bg-hover hover:text-foreground'
+      className='flex shrink-0 items-center rounded-e-md ps-1 pe-1.5 text-text-tertiary transition-colors duration-80 hover:bg-bg-hover hover:text-foreground'
       aria-label={`Remove ${item}`}
       onClick={onRemove}
     >

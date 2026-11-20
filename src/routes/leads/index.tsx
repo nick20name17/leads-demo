@@ -47,11 +47,11 @@ function LeadsPage() {
   return (
     <div className='@container flex h-full flex-col overflow-hidden'>
       <header className='flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-3.5 @2xl:px-6'>
-        <SidebarTrigger className='-ml-1' />
+        <SidebarTrigger className='-ms-1' />
         <PageHeaderIcon icon={ILeads} color={PAGE_COLORS.leads} />
         <h1 className='text-[14px] font-semibold tracking-[-0.01em]'>Leads</h1>
         {enabled && (
-          <Button size='sm' className='ml-auto' onClick={() => setCreating(true)}>
+          <Button size='sm' className='ms-auto' onClick={() => setCreating(true)}>
             <Plus />
             New lead
           </Button>
@@ -62,12 +62,12 @@ function LeadsPage() {
         <PageEmpty
           icon={ILeads}
           title='Leads are not available'
-          description='Leads is not switched on for this project. Contact your administrator.'
+          description="Leads aren't switched on for this project. Contact your administrator."
         />
       ) : (
         <>
           <nav
-            className='flex shrink-0 gap-1 overflow-x-auto border-b border-border px-3.5 py-1.5 @2xl:px-6'
+            className='flex shrink-0 flex-wrap gap-1 border-b border-border px-3.5 py-1.5 @2xl:px-6'
             aria-label='Leads views'
           >
             {tabs.map(t => (

@@ -1,14 +1,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ChevronRight, Mail, Pencil, Phone } from 'lucide-react'
+import { isAxiosError } from 'axios'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { LEAD_QUERY_KEYS } from '@/api/lead/query'
-import type { LeadDetail, UpdateLeadPayload } from '@/api/lead/schema'
+import type { DuplicateLeadResponse, LeadDetail, UpdateLeadPayload } from '@/api/lead/schema'
 import { leadService } from '@/api/lead/service'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { getErrorMessage } from '@/helpers/error'
 import { cn } from '@/lib/utils'
@@ -29,6 +31,20 @@ const DETAIL_FIELDS = [
 
 type DetailKey = (typeof DETAIL_FIELDS)[number][0]
 
+/** Long values get the full row, so they aren't clipped inside the input. */
+const WIDE = new Set<DetailKey>(['company', 'email', 'street'])
+const AUTOCOMPLETE: Record<DetailKey, string> = {
+  first_name: 'given-name',
+  last_name: 'family-name',
+  company: 'organization',
+  phone: 'tel',
+  email: 'email',
+  street: 'street-address',
+  town: 'address-level2',
+  state: 'address-level1',
+  zip: 'postal-code'
+}
+
 const useUpdateLead = (lead: LeadDetail, projectId: number | null, done: () => void) => {
   const queryClient = useQueryClient()
   return useMutation({
@@ -38,7 +54,16 @@ const useUpdateLead = (lead: LeadDetail, projectId: number | null, done: () => v
       done()
       await queryClient.invalidateQueries({ queryKey: LEAD_QUERY_KEYS.all() })
     },
-    onError: error => toast.error(getErrorMessage(error))
+    onError: error => {
+      if (isAxiosError(error) && error.response?.status === 409) {
+        const dup = (error.response.data as Partial<DuplicateLeadResponse>).lead
+        toast.error(
+          `Another open lead already uses this phone or email${dup?.owner ? ` (${dup.owner})` : ''}. Change it, or open that lead from All leads.`
+        )
+        return
+      }
+      toast.error(getErrorMessage(error))
+    }
   })
 }
 
@@ -70,25 +95,30 @@ export const ContactCard = ({
   return (
     <section className='rounded-lg border border-border p-4'>
       <div className='flex items-center justify-between gap-2'>
-        <h2 className='text-[13.5px] font-semibold'>Contact</h2>
+        <h2 className='text-[13px] font-semibold'>Contact</h2>
         {!editing && (
           <Button size='sm' variant='ghost' onClick={start}>
             <Pencil />
-            Edit
+            Edit contact
           </Button>
         )}
       </div>
       {editing ? (
         <div className='mt-2'>
           <div className='grid grid-cols-2 gap-2'>
-            {DETAIL_FIELDS.map(([key, label]) => (
-              <Input
-                key={key}
-                aria-label={label}
-                placeholder={label}
-                value={form[key]}
-                onChange={e => setForm(prev => ({ ...prev, [key]: e.target.value }))}
-              />
+            {DETAIL_FIELDS.map(([key, label], i) => (
+              <div key={key} className={cn('flex flex-col gap-1', WIDE.has(key) && 'col-span-2')}>
+                <Label htmlFor={`lead-${key}`} className='text-[12px] text-text-secondary'>
+                  {label}
+                </Label>
+                <Input
+                  id={`lead-${key}`}
+                  autoFocus={i === 0}
+                  autoComplete={AUTOCOMPLETE[key]}
+                  value={form[key]}
+                  onChange={e => setForm(prev => ({ ...prev, [key]: e.target.value }))}
+                />
+              </div>
             ))}
           </div>
           <div className='mt-3 flex justify-end gap-2'>
@@ -101,7 +131,7 @@ export const ContactCard = ({
           </div>
         </div>
       ) : (
-        <dl className='mt-2 flex flex-col gap-1.5 text-[13px]'>
+        <div className='mt-2 flex flex-col gap-1.5 text-[13px]'>
           {lead.phone && (
             <a href={telHref(lead.phone)} className='flex items-center gap-2 hover:underline'>
               <Phone className='size-3.5 text-text-tertiary' strokeWidth={1.5} />
@@ -114,7 +144,7 @@ export const ContactCard = ({
               className='flex min-w-0 items-center gap-2 hover:underline'
             >
               <Mail className='size-3.5 shrink-0 text-text-tertiary' strokeWidth={1.5} />
-              <span className='truncate'>{lead.email}</span>
+              <span className='min-w-0 break-all'>{lead.email}</span>
             </a>
           )}
           {address && <div className='text-text-secondary'>{address}</div>}
@@ -127,7 +157,7 @@ export const ContactCard = ({
           {!lead.phone && !lead.email && !address && (
             <div className='text-text-tertiary'>No contact details yet.</div>
           )}
-        </dl>
+        </div>
       )}
     </section>
   )
@@ -147,7 +177,7 @@ export const StandingNote = ({
   return (
     <section className='rounded-lg border border-border p-4'>
       <div className='flex items-center justify-between gap-2'>
-        <h2 className='text-[13.5px] font-semibold'>Standing note</h2>
+        <h2 className='text-[13px] font-semibold'>Standing note</h2>
         {!editing && (
           <Button size='sm' variant='ghost' onClick={() => setText(lead.standing_note)}>
             <Pencil />
@@ -181,7 +211,7 @@ export const StandingNote = ({
       ) : (
         <p
           className={cn(
-            'mt-1 text-[13px] whitespace-pre-wrap',
+            'mt-1 text-[13px] wrap-break-word whitespace-pre-wrap',
             lead.standing_note ? 'text-foreground' : 'text-text-tertiary'
           )}
         >
@@ -233,18 +263,17 @@ export const AskedCard = ({ lead }: { lead: LeadDetail }) => {
   if (!lead.message && !building.length && !lead.proposals.length && !review.length) return null
   return (
     <section className='rounded-lg border border-border p-4'>
-      <h2 className='text-[13.5px] font-semibold'>What they asked</h2>
+      <h2 className='text-[13px] font-semibold'>What they asked</h2>
       {review.length > 0 && (
-        <ul
-          role='status'
-          className='-mx-4 mt-2 bg-amber-500/12 px-4 py-2 text-[12.5px] text-amber-700 dark:text-amber-400'
-        >
+        <ul role='status' className='-mx-4 mt-2 bg-warning/6 px-4 py-2 text-[12px] text-warning'>
           {review.map((note, i) => (
             <li key={i}>{note}</li>
           ))}
         </ul>
       )}
-      {lead.message && <p className='mt-1 text-[13px] whitespace-pre-wrap'>{lead.message}</p>}
+      {lead.message && (
+        <p className='mt-1 text-[13px] wrap-break-word whitespace-pre-wrap'>{lead.message}</p>
+      )}
       {building.length > 0 && (
         <ul className='mt-2 text-[12.5px] text-text-secondary'>
           {building.map(line => (
@@ -292,7 +321,7 @@ export const AskedCard = ({ lead }: { lead: LeadDetail }) => {
 /** The append-only history, newest first, and this person's other leads. */
 export const HistoryCard = ({ lead }: { lead: LeadDetail }) => (
   <section className='rounded-lg border border-border p-4'>
-    <h2 className='text-[13.5px] font-semibold'>History</h2>
+    <h2 className='text-[13px] font-semibold'>History</h2>
     <ol className='mt-2 flex flex-col gap-3'>
       {[...lead.events].reverse().map(e => (
         <li key={e.id} className='text-[13px]'>
@@ -303,7 +332,11 @@ export const HistoryCard = ({ lead }: { lead: LeadDetail }) => (
               {e.actor ? ` · ${e.actor.name}` : ''}
             </span>
           </div>
-          {e.note && <p className='mt-0.5 whitespace-pre-wrap text-text-secondary'>{e.note}</p>}
+          {e.note && (
+            <p className='mt-0.5 wrap-break-word whitespace-pre-wrap text-text-secondary'>
+              {e.note}
+            </p>
+          )}
         </li>
       ))}
     </ol>
@@ -318,9 +351,7 @@ export const HistoryCard = ({ lead }: { lead: LeadDetail }) => (
               <Link to='/leads/$leadId' params={{ leadId: String(p.id) }} className='underline'>
                 {formatDay(p.created_at)}
               </Link>{' '}
-              <span
-                className={cn('rounded px-1.5 py-0.5 text-[11.5px]', STATUS_META[p.status].chip)}
-              >
+              <span className={cn('rounded px-1.5 py-0.5 text-[11px]', STATUS_META[p.status].chip)}>
                 {STATUS_META[p.status].label}
               </span>
               {p.owner && <span className='text-text-tertiary'> · {p.owner.name}</span>}

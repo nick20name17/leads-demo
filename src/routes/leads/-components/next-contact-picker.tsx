@@ -46,14 +46,22 @@ export const toNextContact = (value: NextValue): NextContact => {
 export const NextContactPicker = ({
   value,
   onChange,
-  id
+  id,
+  describedBy
 }: {
   value: NextValue
   onChange: (value: NextValue) => void
   id?: string
+  /** The hint or error under the picker. */
+  describedBy?: string
 }) => {
   return (
-    <div role='group' aria-labelledby={id} className='flex flex-col items-start gap-2'>
+    <div
+      role='group'
+      aria-labelledby={id}
+      aria-describedby={describedBy}
+      className='flex flex-col items-start gap-2'
+    >
       <div className='flex flex-wrap gap-1.5'>
         {PRESETS.map(([days, label]) => {
           const day = inDays(days)
@@ -65,7 +73,7 @@ export const NextContactPicker = ({
               className={cn(
                 'h-8 rounded-md border px-2.5 text-[12.5px] font-medium transition-[color,background-color,border-color,scale] duration-80 active:scale-96 sm:h-7',
                 value.date === day
-                  ? 'border-primary bg-primary text-primary-foreground'
+                  ? 'border-text-tertiary bg-bg-active text-foreground'
                   : 'border-border text-text-secondary hover:bg-bg-hover hover:text-foreground'
               )}
               onClick={() => onChange({ ...value, date: day })}

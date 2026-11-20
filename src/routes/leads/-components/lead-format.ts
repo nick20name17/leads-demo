@@ -2,10 +2,10 @@ import type { ContactKind, LeadBucket, LeadEvent, LeadRow, LeadStatus } from '@/
 
 export const STATUS_META: Record<LeadStatus, { label: string; chip: string }> = {
   new: { label: 'New', chip: 'bg-blue-500/12 text-blue-600 dark:text-blue-400' },
-  working: { label: 'Working', chip: 'bg-amber-500/12 text-amber-600 dark:text-amber-400' },
+  working: { label: 'Working', chip: 'bg-warning/6 text-warning' },
   quoted: { label: 'Quoted', chip: 'bg-violet-500/12 text-violet-600 dark:text-violet-400' },
-  won: { label: 'Won', chip: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400' },
-  lost: { label: 'Lost', chip: 'bg-bg-active text-text-tertiary' }
+  won: { label: 'Won', chip: 'bg-success/8 text-success' },
+  lost: { label: 'Lost', chip: 'bg-bg-active text-text-secondary' }
 }
 
 export const OPEN_STATUSES: LeadStatus[] = ['new', 'working', 'quoted']
