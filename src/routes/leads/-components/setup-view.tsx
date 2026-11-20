@@ -188,7 +188,7 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
               </div>
               <Input
                 value={aliasText[u.id] ?? ''}
-                placeholder='Aliases'
+                placeholder='Aliases, e.g. Joe, Joseph Smith'
                 aria-label={`Aliases for ${u.name}`}
                 className='sm:w-64'
                 onChange={e => setAliasText(prev => ({ ...prev, [u.id]: e.target.value }))}

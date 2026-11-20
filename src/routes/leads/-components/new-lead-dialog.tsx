@@ -32,6 +32,7 @@ import {
   nextIsValid,
   toNextContact
 } from './next-contact-picker'
+import { FIELD_EXAMPLES } from './lead-format'
 
 type Form = Omit<CreateLeadPayload, 'next_contact_at' | 'next_contact_has_time'>
 
@@ -304,6 +305,7 @@ export const NewLeadDialog = ({
                   ref={key === 'first_name' ? firstName : undefined}
                   type={type}
                   autoComplete={autoComplete}
+                  placeholder={FIELD_EXAMPLES[key]}
                   aria-invalid={tried && !hasName && (key === 'first_name' || key === 'last_name')}
                   aria-describedby={tried && missing.length ? 'new-lead-missing' : undefined}
                   value={form[key]}

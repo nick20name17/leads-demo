@@ -8,6 +8,19 @@ export const STATUS_META: Record<LeadStatus, { label: string; chip: string }> = 
   lost: { label: 'Lost', chip: 'bg-bg-active text-text-secondary' }
 }
 
+/** Example values shown in empty contact fields (the label sits above). */
+export const FIELD_EXAMPLES = {
+  first_name: 'John',
+  last_name: 'Smith',
+  company: 'Smith Farms',
+  phone: '(315) 555-0100',
+  email: 'name@example.com',
+  street: '12 Main St',
+  town: 'Springfield',
+  state: 'NY',
+  zip: '13201'
+} as const
+
 export const OPEN_STATUSES: LeadStatus[] = ['new', 'working', 'quoted']
 
 export const CONTACT_KINDS: { value: ContactKind; label: string }[] = [

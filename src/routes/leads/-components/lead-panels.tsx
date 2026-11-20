@@ -15,7 +15,14 @@ import { Textarea } from '@/components/ui/textarea'
 import { getErrorMessage } from '@/helpers/error'
 import { cn } from '@/lib/utils'
 
-import { STATUS_META, describeEvent, formatDay, formatTime, telHref } from './lead-format'
+import {
+  FIELD_EXAMPLES,
+  STATUS_META,
+  describeEvent,
+  formatDay,
+  formatTime,
+  telHref
+} from './lead-format'
 
 const DETAIL_FIELDS = [
   ['first_name', 'First name'],
@@ -115,6 +122,7 @@ export const ContactCard = ({
                   id={`lead-${key}`}
                   autoFocus={i === 0}
                   autoComplete={AUTOCOMPLETE[key]}
+                  placeholder={FIELD_EXAMPLES[key]}
                   value={form[key]}
                   onChange={e => setForm(prev => ({ ...prev, [key]: e.target.value }))}
                 />
