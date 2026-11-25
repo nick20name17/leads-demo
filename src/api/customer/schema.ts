@@ -10,6 +10,8 @@ export interface Customer {
   city?: string
   state?: string
   zip?: string
+  /** The customer's rep (EBMS SALESMAN code). */
+  salesman?: string
 }
 
 export interface CustomerParams {

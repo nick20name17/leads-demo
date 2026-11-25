@@ -16,7 +16,9 @@ export const LEAD_QUERY_KEYS = {
   owners: (projectId?: number | null) =>
     [...LEAD_QUERY_KEYS.all(), 'owners', projectId ?? null] as const,
   settings: (projectId?: number | null) =>
-    [...LEAD_QUERY_KEYS.all(), 'settings', projectId ?? null] as const
+    [...LEAD_QUERY_KEYS.all(), 'settings', projectId ?? null] as const,
+  directory: (q: string, projectId?: number | null) =>
+    [...LEAD_QUERY_KEYS.all(), 'directory', q, projectId ?? null] as const
 }
 
 export const getLeadsQuery = (projectId: number | null | undefined, filters: LeadListParams) =>
@@ -54,4 +56,12 @@ export const getLeadSettingsQuery = (projectId?: number | null) =>
   queryOptions({
     queryKey: LEAD_QUERY_KEYS.settings(projectId),
     queryFn: () => leadService.settings(projectId)
+  })
+
+export const getLeadDirectoryQuery = (q: string, projectId?: number | null) =>
+  queryOptions({
+    queryKey: LEAD_QUERY_KEYS.directory(q, projectId),
+    queryFn: () => leadService.directory(q, projectId),
+    enabled: q.trim().length >= 2,
+    staleTime: 30_000
   })

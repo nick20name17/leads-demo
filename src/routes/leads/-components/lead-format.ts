@@ -1,10 +1,25 @@
-import type { ContactKind, LeadBucket, LeadEvent, LeadRow, LeadStatus } from '@/api/lead/schema'
+import type {
+  ContactKind,
+  LeadBucket,
+  LeadEvent,
+  LeadRow,
+  LeadStage,
+  LeadStatus
+} from '@/api/lead/schema'
 
 export const STATUS_META: Record<LeadStatus, { label: string; chip: string }> = {
   new: { label: 'New', chip: 'bg-blue-500/12 text-blue-600 dark:text-blue-400' },
-  working: { label: 'Working', chip: 'bg-warning/6 text-warning' },
-  quoted: { label: 'Quoted', chip: 'bg-violet-500/12 text-violet-600 dark:text-violet-400' },
-  won: { label: 'Won', chip: 'bg-success/8 text-success' },
+  working: { label: 'Contact made', chip: 'bg-warning/6 text-warning' },
+  quoted: {
+    label: 'Proposal sent',
+    chip: 'bg-violet-500/12 text-violet-600 dark:text-violet-400'
+  },
+  deciding: {
+    label: 'Negotiations / decisions',
+    chip: 'bg-orange-500/12 text-orange-700 dark:text-orange-400'
+  },
+  waiting: { label: 'Waiting till', chip: 'bg-sky-500/12 text-sky-700 dark:text-sky-400' },
+  won: { label: 'Sold', chip: 'bg-success/8 text-success' },
   lost: { label: 'Lost', chip: 'bg-bg-active text-text-secondary' }
 }
 
@@ -21,7 +36,25 @@ export const FIELD_EXAMPLES = {
   zip: '13201'
 } as const
 
-export const OPEN_STATUSES: LeadStatus[] = ['new', 'working', 'quoted']
+export const OPEN_STATUSES: LeadStatus[] = ['new', 'working', 'quoted', 'deciding', 'waiting']
+
+/** The pipeline a rep moves an open lead through, in order. */
+export const STAGES: LeadStage[] = ['working', 'quoted', 'deciding', 'waiting']
+
+export const isOpenStatus = (status: LeadStatus) => OPEN_STATUSES.includes(status)
+
+const USD = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumFractionDigits: 0
+})
+
+/** "$6,080" from the API's decimal string; '' for none. */
+export const formatMoney = (value: string | null | undefined) => {
+  if (value === null || value === undefined || value === '') return ''
+  const n = Number(value)
+  return Number.isFinite(n) ? USD.format(n) : ''
+}
 
 export const CONTACT_KINDS: { value: ContactKind; label: string }[] = [
   { value: 'call', label: 'Call' },
@@ -127,7 +160,13 @@ export const describeEvent = (event: LeadEvent): string => {
       | 'quote'
       | 'arqt_autoid'
       | 'request_number'
-      | 'quotes',
+      | 'quotes'
+      | 'from_pool'
+      | 'how'
+      | 'customer_id'
+      | 'name'
+      | 'reason'
+      | 'customers',
       unknown
     >
   >
@@ -138,6 +177,7 @@ export const describeEvent = (event: LeadEvent): string => {
       if (web) return `${web} came in from the website`
       return d.source === 'shedpro' ? 'ShedPro request came in' : 'Lead came in'
     case 'assigned':
+      if (d.from_pool) return `Assigned to ${who(d.to)} when they clocked in`
       if (d.why === 'typed_by') return `Taken by ${who(d.to)}`
       if (d.why === 'named')
         return d.named
@@ -145,6 +185,8 @@ export const describeEvent = (event: LeadEvent): string => {
           : `Assigned to ${who(d.to)}, the rep the customer named`
       if (d.why === 'rotation') return `Assigned to ${who(d.to)} by rotation`
       if (d.why === 'salesman') return `Assigned to ${who(d.to)} (salesman ${str(d.salesman)})`
+      if (d.why === 'customer_rep') return `Assigned to ${who(d.to)}, the customer's rep`
+      if (d.why === 'pool') return 'Waiting for a rep to clock in'
       return d.salesman ? `Unassigned: no user has salesman ${str(d.salesman)}` : 'Unassigned'
     case 'reassigned':
       return `Reassigned from ${who(d.from)} to ${who(d.to)}`
@@ -176,6 +218,24 @@ export const describeEvent = (event: LeadEvent): string => {
       return web
         ? `Another website form (${web.toLowerCase()}) from this person`
         : 'Another enquiry from this person'
+    case 'customer_linked':
+      return `Matched EBMS customer ${str(d.customer_id)}${d.name ? ` (${str(d.name)})` : ''} by ${
+        d.how === 'email' ? 'email' : 'phone'
+      }`
+    case 'customer_created':
+      return `New EBMS customer ${str(d.customer_id)} created`
+    case 'customer_not_created': {
+      if (d.reason === 'ambiguous') {
+        const found = Array.isArray(d.customers)
+          ? d.customers.map(c => who(c)).filter(n => n !== 'Unassigned')
+          : []
+        return `Not linked to EBMS: more than one customer has this phone or email${
+          found.length ? ` (${found.join(', ')})` : ''
+        }. Pick one in EBMS.`
+      }
+      if (d.reason === 'no_name') return 'No EBMS customer created: the lead has no name'
+      return 'No EBMS customer created: EBMS refused it. Add the customer in EBMS.'
+    }
     case 'auto_reply_sent':
       return 'Auto-reply sent'
     default:

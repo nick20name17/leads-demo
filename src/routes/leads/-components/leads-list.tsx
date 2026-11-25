@@ -30,8 +30,11 @@ const PAGE_SIZE = 50
 const STATUS_FILTERS: { value: NonNullable<LeadListParams['status']>; label: string }[] = [
   { value: 'open', label: 'Open' },
   { value: 'new', label: 'New' },
-  { value: 'quoted', label: 'Quoted' },
-  { value: 'won', label: 'Won' },
+  { value: 'working', label: 'Contact made' },
+  { value: 'quoted', label: 'Proposal sent' },
+  { value: 'deciding', label: 'Negotiations' },
+  { value: 'waiting', label: 'Waiting' },
+  { value: 'won', label: 'Sold' },
   { value: 'lost', label: 'Lost' },
   { value: 'all', label: 'All' }
 ]

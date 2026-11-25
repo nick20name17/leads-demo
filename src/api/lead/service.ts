@@ -25,11 +25,23 @@ export const leadService = {
   reopen: (id: number, _projectId?: number | null) => demoApi.reopen(id),
   reassign: (leadIds: number[], ownerId: number | null, _projectId?: number | null) =>
     demoApi.reassign(leadIds, ownerId),
+  directory: (q: string, _projectId?: number | null) => demoApi.directory(q),
   owners: (_projectId?: number | null) => demoApi.owners(),
   settings: (_projectId?: number | null) => demoApi.settings(),
   saveSettings: (
-    payload: Partial<Pick<LeadSettings, 'assignment_mode' | 'lost_reasons' | 'ebms_write_back'>> & {
-      users?: Pick<LeadSettings['users'][number], 'id' | 'in_rotation' | 'aliases'>[]
+    payload: Partial<
+      Pick<
+        LeadSettings,
+        | 'assignment_mode'
+        | 'lost_reasons'
+        | 'ebms_write_back'
+        | 'ebms_customers'
+        | 'clock_source'
+        | 'customer_rep_away'
+      >
+    > & {
+      users?: (Pick<LeadSettings['users'][number], 'id'> &
+        Partial<Pick<LeadSettings['users'][number], 'in_rotation' | 'aliases' | 'ebms_worker'>>)[]
       inbound_senders?: string[]
       rotate_inbound_address?: boolean
     },

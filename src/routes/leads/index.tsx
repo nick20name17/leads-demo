@@ -11,17 +11,19 @@ import { asOptionalString } from '@/lib/search-params'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/providers/auth'
 
+import { DirectoryView } from './-components/directory-view'
 import { LeadsList } from './-components/leads-list'
 import { NewLeadDialog } from './-components/new-lead-dialog'
 import { SetupView } from './-components/setup-view'
 import { TeamView } from './-components/team-view'
 import { TodayView } from './-components/today-view'
 
-type Tab = 'today' | 'mine' | 'all' | 'team' | 'setup'
+type Tab = 'today' | 'mine' | 'find' | 'all' | 'team' | 'setup'
 const ADMIN_TABS: Tab[] = ['all', 'team', 'setup']
 const LABELS: Record<Tab, string> = {
   today: 'Today',
   mine: 'My leads',
+  find: 'Find a customer',
   all: 'All leads',
   team: 'Team',
   setup: 'Setup'
@@ -41,7 +43,7 @@ function LeadsPage() {
   const navigate = useNavigate({ from: Route.fullPath })
   const [creating, setCreating] = useState(false)
 
-  const tabs: Tab[] = isAdmin ? ['today', 'mine', ...ADMIN_TABS] : ['today', 'mine']
+  const tabs: Tab[] = isAdmin ? ['today', 'mine', ...ADMIN_TABS, 'find'] : ['today', 'mine', 'find']
   const tab: Tab = tabs.includes(rawTab as Tab) ? (rawTab as Tab) : 'today'
 
   return (
@@ -98,6 +100,7 @@ function LeadsPage() {
               {tab === 'all' && (
                 <LeadsList key='all' projectId={projectId} scope='all' isAdmin={isAdmin} />
               )}
+              {tab === 'find' && <DirectoryView projectId={projectId} />}
               {tab === 'team' && <TeamView projectId={projectId} />}
               {tab === 'setup' && <SetupView projectId={projectId} />}
             </div>

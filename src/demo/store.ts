@@ -5,12 +5,14 @@ import type { Customer } from '@/api/customer/schema'
 import type {
   CreateLeadPayload,
   LeadDetail,
+  LeadDirectoryRow,
   LeadEvent,
   LeadList,
   LeadListParams,
   LeadPerson,
   LeadRow,
   LeadSettings,
+  LeadStage,
   LeadStatus,
   LeadTeamRow,
   LeadToday,
@@ -25,9 +27,10 @@ import { CUSTOMERS, REPS, type DemoLead, repName, seedLeads, seedSettings } from
  * leads; Today is new, overdue, no next date, then due today.
  */
 
-const STORAGE = 'leads-demo:v1'
+const STORAGE = 'leads-demo:v2'
 const USER_STORAGE = 'leads-demo:user'
-const OPEN: LeadStatus[] = ['new', 'working', 'quoted']
+const OPEN: LeadStatus[] = ['new', 'working', 'quoted', 'deciding', 'waiting']
+const STAGES: LeadStage[] = ['working', 'quoted', 'deciding', 'waiting']
 
 const SOURCE_LABELS: Record<DemoLead['source'], string> = {
   website_quote: 'Website quote',
@@ -40,7 +43,7 @@ const SOURCE_LABELS: Record<DemoLead['source'], string> = {
   backfill: 'Open EBMS quote'
 }
 
-type Settings = ReturnType<typeof seedSettings>
+type Settings = ReturnType<typeof seedSettings> & { workers?: Record<number, string> }
 interface State {
   leads: DemoLead[]
   settings: Settings
@@ -125,8 +128,7 @@ const refuse = (status: number, data: object): Promise<never> => {
   )
 }
 
-const person = (id: number | null): LeadPerson | null =>
-  id ? { id, name: repName(id) } : null
+const person = (id: number | null): LeadPerson | null => (id ? { id, name: repName(id) } : null)
 
 const displayName = (l: DemoLead) =>
   `${l.first_name} ${l.last_name}`.trim() || l.company || l.email || l.phone || 'No name'
@@ -173,6 +175,8 @@ const row = (l: DemoLead): LeadRow => ({
   created_at: l.created_at,
   closed_at: l.closed_at,
   lost_reason: l.lost_reason,
+  value: l.value ?? null,
+  pooled: l.pooled ?? false,
   bucket: bucket(l)
 })
 
@@ -192,6 +196,7 @@ const detail = (l: DemoLead): LeadDetail => ({
   standing_note: l.standing_note,
   arcust_autoid: l.arcust_autoid,
   customer_id: l.customer_id,
+  customer_salesman: l.customer_salesman ?? '',
   events: [...l.events].sort((a, b) => b.at.localeCompare(a.at) || b.id - a.id),
   proposals: l.proposals,
   submissions: [],
@@ -245,7 +250,8 @@ export const demoApi = {
     else if (status === 'closed') leads = leads.filter(l => !OPEN.includes(l.status))
     else if (status !== 'all') leads = leads.filter(l => l.status === status)
     if (filters.owner === 'none') leads = leads.filter(l => l.owner_id === null)
-    else if (typeof filters.owner === 'number') leads = leads.filter(l => l.owner_id === filters.owner)
+    else if (typeof filters.owner === 'number')
+      leads = leads.filter(l => l.owner_id === filters.owner)
     const q = (filters.q ?? '').trim().toLowerCase()
     if (q) {
       const digits = q.replace(/\D/g, '')
@@ -305,7 +311,9 @@ export const demoApi = {
   team: (): Promise<LeadTeamRow[]> => {
     if (!me().leads_admin) return adminOnly()
     const [start, end] = dayWindow()
-    const owners = [...new Set(state.leads.filter(l => OPEN.includes(l.status)).map(l => l.owner_id))]
+    const owners = [
+      ...new Set(state.leads.filter(l => OPEN.includes(l.status)).map(l => l.owner_id))
+    ]
     const team = owners.map(owner => {
       const open = state.leads.filter(l => l.owner_id === owner && OPEN.includes(l.status))
       const contacted = open.filter(l => !(l.status === 'new' && !l.last_contact_at))
@@ -321,7 +329,9 @@ export const demoApi = {
         no_next: contacted.filter(l => !l.next_contact_at).length,
         done_today: state.leads.filter(
           l => l.owner_id === owner && (t(l.last_contact_at) ?? 0) >= start
-        ).length
+        ).length,
+        pooled: open.filter(l => l.pooled).length,
+        stages: stagesOf(owner)
       }
     })
     team.sort(
@@ -377,6 +387,8 @@ export const demoApi = {
       standing_note: '',
       arcust_autoid: p.arcust_autoid ?? '',
       customer_id: p.customer_id ?? '',
+      customer_salesman: CUSTOMERS.find(c => c.autoid === p.arcust_autoid)?.salesman ?? '',
+      value: null,
       proposals: [],
       events: []
     }
@@ -407,7 +419,20 @@ export const demoApi = {
   update: (id: number, p: UpdateLeadPayload): Promise<LeadDetail> => {
     const l = find(id)
     if (!l) return notFound()
-    const { standing_note, ...rest } = p
+    const { standing_note, status, value, ...rest } = p
+    if (status !== undefined && status !== l.status) {
+      if (!STAGES.includes(status)) return refuse(400, { detail: 'Pick one of the stages.' })
+      if (!OPEN.includes(l.status))
+        return refuse(400, { detail: 'This lead is closed. Reopen it first.' })
+      addEvent(l, 'status_changed', { from: l.status, to: status })
+      l.status = status
+    }
+    if (value !== undefined) {
+      const clean = value.replace(/[$,\s]/g, '')
+      if (clean && !/^\d+(\.\d{1,2})?$/.test(clean))
+        return refuse(400, { detail: "The value isn't a sum of money." })
+      l.value = clean ? Number(clean).toFixed(2) : null
+    }
     if (standing_note !== undefined && standing_note !== l.standing_note) {
       l.standing_note = standing_note
       addEvent(l, 'standing_note_changed')
@@ -426,7 +451,8 @@ export const demoApi = {
   logContact: (id: number, p: LogContactPayload): Promise<LeadDetail> => {
     const l = find(id)
     if (!l) return notFound()
-    if (!OPEN.includes(l.status)) return refuse(400, { detail: 'This lead is closed. Reopen it first.' })
+    if (!OPEN.includes(l.status))
+      return refuse(400, { detail: 'This lead is closed. Reopen it first.' })
     const reasons = state.settings.lost_reasons
     if (p.outcome === 'lost' && !p.lost_reason)
       return refuse(400, { detail: 'Pick why it was lost.' })
@@ -464,11 +490,17 @@ export const demoApi = {
   reopen: (id: number): Promise<LeadDetail> => {
     const l = find(id)
     if (!l) return notFound()
-    const other = state.leads.find(o => o.id !== l.id && OPEN.includes(o.status) && samePerson(o, l))
+    const other = state.leads.find(
+      o => o.id !== l.id && OPEN.includes(o.status) && samePerson(o, l)
+    )
     if (other) {
       return refuse(409, {
         detail: 'This person already has an open lead.',
-        lead: { owner: repName(other.owner_id) || null, id: other.id, display_name: displayName(other) }
+        lead: {
+          owner: repName(other.owner_id) || null,
+          id: other.id,
+          display_name: displayName(other)
+        }
       })
     }
     const old = l.status
@@ -493,6 +525,58 @@ export const demoApi = {
     return reply({ moved })
   },
 
+  directory: (search: string): Promise<LeadDirectoryRow[]> => {
+    const q = search.trim().toLowerCase()
+    if (q.length < 2) return reply([])
+    const digits = q.replace(/\D/g, '')
+    const mine = new Set(visible().map(l => l.id))
+    const hit = (values: string[], phone: string) =>
+      values.some(v => v.toLowerCase().includes(q)) ||
+      (digits.length >= 7 && phone.replace(/\D/g, '').endsWith(digits))
+    const address = (...parts: (string | undefined)[]) => {
+      const [street, town, st, zip] = parts
+      const place = [st, zip].filter(Boolean).join(' ')
+      return [street, town, place].filter(Boolean).join(', ')
+    }
+    const seen = new Set<string>()
+    const leads = state.leads
+      .filter(l => hit([l.first_name, l.last_name, l.company, l.email, l.customer_id], l.phone))
+      .sort(
+        (a, b) => Number(!OPEN.includes(a.status)) - Number(!OPEN.includes(b.status)) || b.id - a.id
+      )
+      .filter(l => {
+        const key = l.arcust_autoid || `${displayName(l)}|${l.town}`.toLowerCase()
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+      .map(l => ({
+        key: `lead-${l.id}`,
+        name: displayName(l),
+        address: address(l.street, l.town, l.state, l.zip),
+        rep: repName(l.owner_id),
+        open: OPEN.includes(l.status),
+        lead_id: mine.has(l.id) ? l.id : null
+      }))
+    const customers = CUSTOMERS.filter(
+      c =>
+        !seen.has(c.autoid) &&
+        hit([c.id, c.l_name, c.f_name ?? '', c.contact_3 ?? ''], c.contact_1 ?? '')
+    ).map(c => ({
+      key: `customer-${c.autoid}`,
+      name: `${c.f_name ?? ''} ${c.l_name}`.trim(),
+      address: address(c.address1, c.city, c.state, c.zip),
+      rep:
+        repName(
+          REPS.find(r => (r.salesmen as readonly string[]).includes(c.salesman ?? ''))?.id ?? null
+        ) ||
+        (c.salesman ?? ''),
+      open: false,
+      lead_id: null
+    }))
+    return reply([...leads, ...customers].slice(0, 25))
+  },
+
   owners: (): Promise<LeadPerson[]> => reply(REPS.map(r => person(r.id)!)),
 
   settings: (): Promise<LeadSettings> => {
@@ -504,7 +588,10 @@ export const demoApi = {
     assignment_mode?: LeadSettings['assignment_mode']
     lost_reasons?: string[]
     ebms_write_back?: boolean
-    users?: { id: number; in_rotation: boolean; aliases: string[] }[]
+    ebms_customers?: boolean
+    clock_source?: LeadSettings['clock_source']
+    customer_rep_away?: LeadSettings['customer_rep_away']
+    users?: { id: number; in_rotation?: boolean; aliases?: string[]; ebms_worker?: string }[]
     inbound_senders?: string[]
     rotate_inbound_address?: boolean
   }): Promise<LeadSettings> => {
@@ -514,12 +601,20 @@ export const demoApi = {
       return refuse(400, { detail: 'A lost reason can be at most 50 characters (EBMS’s limit).' })
     if (p.assignment_mode) s.assignment_mode = p.assignment_mode
     if (p.lost_reasons) s.lost_reasons = p.lost_reasons
+    if (p.clock_source !== undefined) s.clock_source = p.clock_source
+    if (p.customer_rep_away) s.customer_rep_away = p.customer_rep_away
+    if (p.ebms_write_back !== undefined) s.ebms_write_back = p.ebms_write_back
+    if (p.ebms_customers !== undefined) s.ebms_customers = p.ebms_customers
     if (p.inbound_senders) s.inbound.senders = p.inbound_senders
     if (p.rotate_inbound_address)
       s.inbound.address = `leads-${Math.random().toString(36).slice(2, 8)}@in.example.com`
     if (p.users) {
       s.rotation = p.users.filter(u => u.in_rotation).map(u => u.id)
-      for (const u of p.users) s.aliases[u.id] = u.aliases
+      s.workers ??= {}
+      for (const u of p.users) {
+        s.aliases[u.id] = u.aliases ?? []
+        if (u.ebms_worker !== undefined) s.workers[u.id] = u.ebms_worker.trim().toUpperCase()
+      }
     }
     save()
     return reply(settingsPayload())
@@ -532,6 +627,9 @@ const settingsPayload = (): LeadSettings => {
     assignment_mode: s.assignment_mode,
     lost_reasons: s.lost_reasons,
     ebms_write_back: s.ebms_write_back,
+    ebms_customers: s.ebms_customers ?? false,
+    clock_source: s.clock_source ?? '',
+    customer_rep_away: s.customer_rep_away ?? 'keep',
     inbound: s.inbound,
     users: REPS.map((r, i) => ({
       id: r.id,
@@ -540,9 +638,28 @@ const settingsPayload = (): LeadSettings => {
       in_rotation: s.rotation.includes(r.id),
       position: i,
       aliases: s.aliases[r.id] ?? [],
-      salesmen: [...r.salesmen]
+      salesmen: [...r.salesmen],
+      ebms_worker: s.workers?.[r.id] ?? ''
     }))
   }
+}
+
+/** Count and $ per stage for one owner: open stages, and Sold in 30 days. */
+const stagesOf = (owner: number | null): LeadTeamRow['stages'] => {
+  const since = Date.now() - 30 * 86_400_000
+  const out: NonNullable<LeadTeamRow['stages']> = {}
+  for (const l of state.leads) {
+    if (l.owner_id !== owner) continue
+    const sold = l.status === 'won' && (t(l.closed_at) ?? 0) >= since
+    if (!OPEN.includes(l.status) && !sold) continue
+    const key = l.status as keyof typeof out
+    const cur = out[key] ?? { count: 0, value: '0.00' }
+    out[key] = {
+      count: cur.count + 1,
+      value: (Number(cur.value) + Number(l.value ?? 0)).toFixed(2)
+    }
+  }
+  return out
 }
 
 export const searchCustomers = (search: string, limit: number) => {

@@ -4,7 +4,15 @@ import { Check, Phone } from 'lucide-react'
 import type { LeadRow as Lead } from '@/api/lead/schema'
 import { cn } from '@/lib/utils'
 
-import { STATUS_META, contactLine, formatNext, telHref, whenLabel } from './lead-format'
+import {
+  STATUS_META,
+  contactLine,
+  formatMoney,
+  formatNext,
+  isOpenStatus,
+  telHref,
+  whenLabel
+} from './lead-format'
 
 const TONE = {
   blue: 'text-foreground font-semibold',
@@ -61,10 +69,20 @@ export const LeadRowItem = ({
                 {meta.label}
               </span>
             )}
+            {lead.value && (
+              <span className='text-[12px] font-medium text-text-secondary tabular-nums'>
+                {formatMoney(lead.value)}
+              </span>
+            )}
             <span className='text-[12px] text-text-tertiary'>{lead.source_label}</span>
           </div>
           <div className='mt-0.5 truncate text-[12px] text-text-tertiary' title={line || undefined}>
-            {[showOwner ? (lead.owner?.name ?? 'Unassigned') : null, line]
+            {[
+              showOwner
+                ? (lead.owner?.name ?? (lead.pooled ? 'Waiting for a clock-in' : 'Unassigned'))
+                : null,
+              line
+            ]
               .filter(Boolean)
               .join(' · ') || ' '}
           </div>
@@ -76,7 +94,7 @@ export const LeadRowItem = ({
             <span className={TONE[when.tone]}>{when.text}</span>
           ) : (
             <span className={lead.next_contact_at ? 'text-text-secondary' : 'text-text-tertiary'}>
-              {lead.status === 'won' || lead.status === 'lost' ? '' : formatNext(lead)}
+              {isOpenStatus(lead.status) ? formatNext(lead) : ''}
             </span>
           )}
         </div>

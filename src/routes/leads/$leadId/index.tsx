@@ -26,8 +26,9 @@ import { cn } from '@/lib/utils'
 import { useAuth } from '@/providers/auth'
 
 import { AskedCard, ContactCard, HistoryCard, StandingNote } from '../-components/lead-panels'
-import { STATUS_META, formatDay, formatNext } from '../-components/lead-format'
+import { STATUS_META, formatDay, formatNext, isOpenStatus } from '../-components/lead-format'
 import { LogContactCard } from '../-components/log-contact-card'
+import { PipelineCard } from '../-components/pipeline-card'
 import { RetryButton } from '../-components/retry-button'
 
 const UNASSIGNED = 'none'
@@ -62,7 +63,7 @@ function LeadPage() {
 
   // Won, Lost and Reopen swap the card that held focus for another one:
   // move focus to the new card instead of dropping it to the page top.
-  const isOpen = lead ? ['new', 'working', 'quoted'].includes(lead.status) : null
+  const isOpen = lead ? isOpenStatus(lead.status) : null
   const actionArea = useRef<HTMLDivElement>(null)
   const wasOpen = useRef(isOpen)
   useEffect(() => {
@@ -168,7 +169,7 @@ function LeadPage() {
     )
   }
 
-  const open = lead.status === 'new' || lead.status === 'working' || lead.status === 'quoted'
+  const open = isOpenStatus(lead.status)
 
   return (
     <div className='@container flex h-full flex-col overflow-hidden'>
@@ -178,6 +179,7 @@ function LeadPage() {
           <div className='flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-text-secondary'>
             <span>{lead.source_label}</span>
             <span>Came in {formatDay(lead.created_at)}</span>
+            {lead.pooled && !lead.owner && <span>Waiting for a rep to clock in</span>}
             {open ? (
               <span>Next: {formatNext(lead)}</span>
             ) : (
@@ -248,6 +250,7 @@ function LeadPage() {
               <HistoryCard lead={lead} />
             </div>
             <div className='flex min-w-0 flex-col gap-3'>
+              <PipelineCard lead={lead} projectId={projectId} />
               <ContactCard lead={lead} projectId={projectId} />
               <StandingNote lead={lead} projectId={projectId} />
               <AskedCard lead={lead} />

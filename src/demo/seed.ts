@@ -32,6 +32,10 @@ export interface DemoLead {
   standing_note: string
   arcust_autoid: string
   customer_id: string
+  customer_salesman?: string
+  /** Dollars as a decimal string, or null. */
+  value?: string | null
+  pooled?: boolean
   proposals: { arqt_autoid: string; quote: string; quoted_on: string | null }[]
   events: LeadEvent[]
 }
@@ -91,7 +95,11 @@ const base = (id: number, s: Seed): DemoLead => {
       'assigned',
       s.arrived,
       s.owner_id
-        ? { to: person(s.owner_id), why: s.why ?? 'rotation', ...(s.named ? { named: s.named } : {}) }
+        ? {
+            to: person(s.owner_id),
+            why: s.why ?? 'rotation',
+            ...(s.named ? { named: s.named } : {})
+          }
         : { to: null, why: 'unassigned' }
     )
   )
@@ -189,7 +197,12 @@ export const seedLeads = (): DemoLead[] => {
       status: 'working',
       arrived: at(-9, 11),
       contacts: [
-        { at: at(-9, 11, 10), kind: 'call', note: 'Wants a quote for a 2-car garage.', next: day(-5) },
+        {
+          at: at(-9, 11, 10),
+          kind: 'call',
+          note: 'Wants a quote for a 2-car garage.',
+          next: day(-5)
+        },
         { at: at(-5, 14), kind: 'voicemail', note: 'Left a message.', next: day(-2) }
       ]
     },
@@ -246,7 +259,9 @@ export const seedLeads = (): DemoLead[] => {
       status: 'working',
       arrived: at(-6, 13),
       building_of_interest: { product_id: 'Lofted Barn 10x16', serial_number: 'DEMO-2231' },
-      contacts: [{ at: at(-6, 13, 20), kind: 'text', note: 'Asked about the in-stock unit.', next: day(1) }]
+      contacts: [
+        { at: at(-6, 13, 20), kind: 'text', note: 'Asked about the in-stock unit.', next: day(1) }
+      ]
     },
     {
       first_name: 'Daniel',
@@ -275,7 +290,14 @@ export const seedLeads = (): DemoLead[] => {
       why: 'typed_by',
       status: 'working',
       arrived: at(-3, 15),
-      contacts: [{ at: at(-3, 15, 5), kind: 'visit', note: 'Walked the lot, liked the 12x20.', next: day(0) }]
+      contacts: [
+        {
+          at: at(-3, 15, 5),
+          kind: 'visit',
+          note: 'Walked the lot, liked the 12x20.',
+          next: day(0)
+        }
+      ]
     },
     {
       first_name: 'Luis',
@@ -288,7 +310,14 @@ export const seedLeads = (): DemoLead[] => {
       owner_id: 3,
       status: 'working',
       arrived: at(-12, 10),
-      contacts: [{ at: at(-12, 10, 40), kind: 'call', note: 'Comparing with another dealer.', next: day(-4) }]
+      contacts: [
+        {
+          at: at(-12, 10, 40),
+          kind: 'call',
+          note: 'Comparing with another dealer.',
+          next: day(-4)
+        }
+      ]
     },
     {
       first_name: 'Nora',
@@ -333,6 +362,25 @@ export const seedLeads = (): DemoLead[] => {
   ]
   const leads = seeds.map((s, i) => base(i + 1, s))
 
+  // The pipeline (#2043): a stage and a $ value on some open leads.
+  const pipeline: Record<number, [DemoLead['status'] | null, string]> = {
+    3: [null, '4800'],
+    4: ['deciding', '6080'],
+    5: [null, '9250'],
+    6: ['waiting', '3200'],
+    8: ['quoted', '5400'],
+    9: ['deciding', '12400'],
+    11: [null, '7300']
+  }
+  for (const l of leads) {
+    const [stage, value] = pipeline[l.id] ?? [null, '']
+    if (value) l.value = value
+    if (stage && stage !== l.status) {
+      l.events.unshift(ev('status_changed', at(-1, 15), { from: l.status, to: stage }, l.owner_id))
+      l.status = stage
+    }
+  }
+
   // Two closed leads, so the closed filters and "previous leads" have data.
   const won = base(seeds.length + 1, {
     first_name: 'Ivy',
@@ -348,6 +396,7 @@ export const seedLeads = (): DemoLead[] => {
     contacts: [{ at: at(-25, 10, 30), kind: 'call', note: 'Ready to order.', next: day(-20) }]
   })
   won.status = 'won'
+  won.value = '8900'
   won.closed_at = at(-18, 15)
   won.next_contact_at = null
   won.events.unshift(ev('status_changed', won.closed_at, { from: 'working', to: 'won' }, 1))
@@ -396,6 +445,9 @@ export const seedSettings = (): Omit<LeadSettings, 'users'> & {
     '6. Just looking'
   ],
   ebms_write_back: false,
+  ebms_customers: false,
+  clock_source: '',
+  customer_rep_away: 'keep',
   rotation: [1, 2, 3, 4],
   aliases: { 1: ['Alex'], 2: ['Sam'], 3: ['Maya'], 4: ['Owen'] },
   inbound: {
@@ -438,6 +490,7 @@ export const CUSTOMERS: Customer[] = [
     contact_1: '(555) 914-3388',
     contact_3: 'office@reyes-landscaping.example',
     address1: '14 Mill Rd',
+    salesman: 'SAM',
     city: 'Brookfield',
     state: 'CT',
     zip: '06804'
@@ -450,6 +503,7 @@ export const CUSTOMERS: Customer[] = [
     contact_1: '(555) 220-7719',
     contact_3: 'lena.harper@example.com',
     address1: '7 Orchard Ln',
+    salesman: 'MAYA',
     city: 'Fairport',
     state: 'NY',
     zip: '14450'
@@ -461,6 +515,7 @@ export const CUSTOMERS: Customer[] = [
     l_name: 'Walsh',
     contact_1: '(555) 516-4402',
     address1: '221 County Rte 9',
+    salesman: 'OWEN',
     city: 'Ashford',
     state: 'CT',
     zip: '06278'

@@ -82,11 +82,17 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
         {
           assignment_mode: settings.assignment_mode,
           lost_reasons: reasons,
-          ...(superadmin && { ebms_write_back: settings.ebms_write_back }),
+          clock_source: settings.clock_source,
+          customer_rep_away: settings.customer_rep_away,
+          ...(superadmin && {
+            ebms_write_back: settings.ebms_write_back,
+            ebms_customers: settings.ebms_customers
+          }),
           users: settings.users.map(u => ({
             id: u.id,
             in_rotation: u.in_rotation,
-            aliases: splitAliases(aliasText[u.id] ?? '')
+            aliases: splitAliases(aliasText[u.id] ?? ''),
+            ebms_worker: u.ebms_worker
           }))
         },
         projectId
@@ -119,34 +125,48 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
         <h2 className='text-[14px] font-semibold'>Assigning new leads</h2>
         <p className='mt-0.5 max-w-prose text-[13px] text-pretty text-text-tertiary'>
           For leads from the website and ShedPro. A lead whose customer named a rep goes to that
-          rep; a lead someone types in belongs to whoever typed it.
+          rep, and an existing EBMS customer's lead goes to their rep. A lead someone types in
+          belongs to whoever typed it.
         </p>
-        <div className='mt-2 flex flex-wrap gap-1'>
-          {(
-            [
-              ['rotation', 'Round robin over the reps switched on below'],
-              ['manual', 'By hand: new leads arrive unassigned']
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type='button'
-              aria-pressed={draft.assignment_mode === value}
-              className={cn(
-                'min-h-8 rounded-md border px-3 py-1 text-start text-[13px] transition-[color,background-color,border-color,scale] duration-80 active:scale-96',
-                draft.assignment_mode === value
-                  ? 'border-text-tertiary bg-bg-active text-foreground'
-                  : 'border-border text-text-secondary hover:bg-bg-hover'
-              )}
-              onClick={() => setDraft({ ...draft, assignment_mode: value })}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <p role='status' className='sr-only'>
-          {moved}
+        <Choices
+          value={draft.assignment_mode}
+          options={[
+            ['rotation', 'Round robin over the reps switched on below'],
+            ['manual', 'By hand: new leads arrive unassigned']
+          ]}
+          onChange={assignment_mode => setDraft({ ...draft, assignment_mode })}
+        />
+      </section>
+
+      <section>
+        <h2 className='text-[14px] font-semibold'>Clock-ins</h2>
+        <p className='mt-0.5 max-w-prose text-[13px] text-pretty text-text-tertiary'>
+          With a time clock, a new lead only goes to a rep who is clocked in. A lead that comes in
+          while nobody is waits, unassigned, and goes to the first rep who clocks in.
         </p>
+        <Choices
+          value={draft.clock_source}
+          options={[
+            ['', 'Not used: every rep switched on takes leads'],
+            ['ebms', 'EBMS time clock']
+          ]}
+          onChange={clock_source => setDraft({ ...draft, clock_source })}
+        />
+        {draft.clock_source && (
+          <>
+            <p className='mt-3 max-w-prose text-[13px] text-pretty text-text-tertiary'>
+              When an existing customer's rep is clocked out, their lead:
+            </p>
+            <Choices
+              value={draft.customer_rep_away}
+              options={[
+                ['keep', 'Still goes to their rep'],
+                ['rotation', 'Goes to a rep who is clocked in']
+              ]}
+              onChange={customer_rep_away => setDraft({ ...draft, customer_rep_away })}
+            />
+          </>
+        )}
       </section>
 
       <section>
@@ -155,6 +175,8 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
           The rotation goes down this list in order. Aliases are the other names customers use for a
           rep ("Joe", a full name in ShedPro notes), comma-separated. EBMS salesman codes come from
           each user's profile.
+          {draft.clock_source &&
+            ' The worker ID is the rep’s EBMS employee ID, for their clock-in.'}
         </p>
         <div className='mt-2 overflow-hidden rounded-lg border border-border'>
           {draft.users.length === 0 && (
@@ -186,6 +208,22 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
                   </div>
                 </div>
               </div>
+              {draft.clock_source && (
+                <Input
+                  value={u.ebms_worker}
+                  placeholder='Worker ID'
+                  aria-label={`EBMS worker ID for ${u.name}`}
+                  className='uppercase placeholder:normal-case sm:w-28'
+                  maxLength={16}
+                  onChange={e =>
+                    setUsers(
+                      draft.users.map(x =>
+                        x.id === u.id ? { ...x, ebms_worker: e.target.value } : x
+                      )
+                    )
+                  }
+                />
+              )}
               <Input
                 value={aliasText[u.id] ?? ''}
                 placeholder='Aliases, e.g. Joe, Joseph Smith'
@@ -248,6 +286,27 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
       {superadmin && (
         <section className='flex items-start gap-3'>
           <Switch
+            id='ebms-customers'
+            className='mt-0.5'
+            checked={draft.ebms_customers}
+            onCheckedChange={checked => setDraft({ ...draft, ebms_customers: checked })}
+          />
+          <div>
+            <Label htmlFor='ebms-customers' className='text-[14px] font-semibold'>
+              Make every new lead an EBMS customer
+            </Label>
+            <p className='mt-0.5 max-w-prose text-[13px] text-pretty text-text-tertiary'>
+              A lead is always matched to an existing customer, by phone and then email. With this
+              on, a lead that matches nobody becomes a new EBMS customer, with the lead's rep as its
+              salesman. This writes to the company's live EBMS. Only superadmins see this.
+            </p>
+          </div>
+        </section>
+      )}
+
+      {superadmin && (
+        <section className='flex items-start gap-3'>
+          <Switch
             id='ebms-write-back'
             className='mt-0.5'
             checked={draft.ebms_write_back}
@@ -274,3 +333,33 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
     </div>
   )
 }
+
+/** A row of toggle buttons, one pressed. */
+const Choices = <T extends string>({
+  value,
+  options,
+  onChange
+}: {
+  value: T
+  options: [T, string][]
+  onChange: (value: T) => void
+}) => (
+  <div className='mt-2 flex flex-wrap gap-1'>
+    {options.map(([option, label]) => (
+      <button
+        key={option}
+        type='button'
+        aria-pressed={value === option}
+        className={cn(
+          'min-h-8 rounded-md border px-3 py-1 text-start text-[13px] transition-[color,background-color,border-color,scale] duration-80 active:scale-96',
+          value === option
+            ? 'border-text-tertiary bg-bg-active text-foreground'
+            : 'border-border text-text-secondary hover:bg-bg-hover'
+        )}
+        onClick={() => onChange(option)}
+      >
+        {label}
+      </button>
+    ))}
+  </div>
+)

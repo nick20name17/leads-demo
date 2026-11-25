@@ -36,7 +36,7 @@ const OUTCOMES: { value: ContactOutcome; label: string; icon: typeof Clock; on: 
     icon: Clock,
     on: 'border-text-tertiary bg-bg-active text-foreground'
   },
-  { value: 'won', label: 'Won', icon: Trophy, on: 'border-success bg-success text-white' },
+  { value: 'won', label: 'Sold', icon: Trophy, on: 'border-success bg-success text-white' },
   { value: 'lost', label: 'Lost', icon: XCircle, on: 'border-critical bg-critical text-white' }
 ]
 
@@ -87,7 +87,7 @@ export const LogContactCard = ({
       setNext(EMPTY_NEXT)
       setOutcome('working')
       setReason('')
-      toast.success(closing ? `Closed as ${outcome === 'won' ? 'Won' : 'Lost'}` : 'Contact logged')
+      toast.success(closing ? `Closed as ${outcome === 'won' ? 'Sold' : 'Lost'}` : 'Contact logged')
       await queryClient.invalidateQueries({ queryKey: LEAD_QUERY_KEYS.all() })
       if (goNext && nextLeadId != null) onNext(nextLeadId)
     },

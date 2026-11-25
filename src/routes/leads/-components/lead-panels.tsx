@@ -52,7 +52,7 @@ const AUTOCOMPLETE: Record<DetailKey, string> = {
   zip: 'postal-code'
 }
 
-const useUpdateLead = (lead: LeadDetail, projectId: number | null, done: () => void) => {
+export const useUpdateLead = (lead: LeadDetail, projectId: number | null, done: () => void) => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: UpdateLeadPayload) => leadService.update(lead.id, payload, projectId),
@@ -158,8 +158,10 @@ export const ContactCard = ({
           {address && <div className='text-text-secondary'>{address}</div>}
           {lead.customer_id && (
             <div>
-              EBMS customer{' '}
-<span className='font-medium'>{lead.customer_id}</span>
+              EBMS customer <span className='font-medium'>{lead.customer_id}</span>
+              {lead.customer_salesman && (
+                <span className='text-text-tertiary'> · salesman {lead.customer_salesman}</span>
+              )}
             </div>
           )}
           {!lead.phone && !lead.email && !address && (
@@ -313,7 +315,7 @@ export const AskedCard = ({ lead }: { lead: LeadDetail }) => {
           <ul className='mt-1 flex flex-col gap-1 text-[13px]'>
             {lead.proposals.map(p => (
               <li key={p.arqt_autoid}>
-<span className='font-medium'>Quote {p.quote || p.arqt_autoid}</span>
+                <span className='font-medium'>Quote {p.quote || p.arqt_autoid}</span>
                 {p.quoted_on && (
                   <span className='text-text-tertiary'> · {formatDay(p.quoted_on)}</span>
                 )}

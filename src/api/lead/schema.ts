@@ -5,7 +5,9 @@
  * Times are ISO strings with an offset. "Today" is the user's own day: every
  * read sends the browser's time zone (`tz`).
  */
-export type LeadStatus = 'new' | 'working' | 'quoted' | 'won' | 'lost'
+export type LeadStatus = 'new' | 'working' | 'quoted' | 'deciding' | 'waiting' | 'won' | 'lost'
+/** The pipeline a rep moves an open lead through (the client's own names). */
+export type LeadStage = 'working' | 'quoted' | 'deciding' | 'waiting'
 export type LeadBucket = 'new' | 'overdue' | 'no_next' | 'today' | 'later' | 'closed'
 export type LeadSource =
   | 'website_quote'
@@ -45,6 +47,10 @@ export interface LeadRow {
   created_at: string
   closed_at: string | null
   lost_reason: string
+  /** The deal's value in dollars, as a decimal string; null = not set. */
+  value: string | null
+  /** Arrived while no rep was clocked in: waits for the first one. */
+  pooled: boolean
   bucket?: LeadBucket
 }
 
@@ -60,6 +66,9 @@ export type LeadEventKind =
   | 'standing_note_changed'
   | 'details_changed'
   | 'ebms_write_failed'
+  | 'customer_linked'
+  | 'customer_created'
+  | 'customer_not_created'
 
 export interface LeadEvent {
   id: number
@@ -77,6 +86,8 @@ export interface LeadDetail extends LeadRow {
   standing_note: string
   arcust_autoid: string
   customer_id: string
+  /** The linked EBMS customer's SALESMAN code. */
+  customer_salesman: string
   events: LeadEvent[]
   proposals: { arqt_autoid: string; quote: string; quoted_on: string | null }[]
   submissions: LeadSubmissionRow[]
@@ -111,6 +122,21 @@ export interface LeadTeamRow {
   due_today: number
   no_next: number
   done_today: number
+  /** Leads waiting in the pool (the row with no owner). */
+  pooled?: number
+  /** Count and $ per pipeline stage; `won` = sold in the last 30 days. */
+  stages?: Partial<Record<LeadStage | 'new' | 'won', { count: number; value: string }>>
+}
+
+/** One "who has this customer" result: name, address and rep, nothing else.
+ * `lead_id` only when the lead is the user's own (or they see every lead). */
+export interface LeadDirectoryRow {
+  key: string
+  name: string
+  address: string
+  rep: string
+  open: boolean
+  lead_id: number | null
 }
 
 export interface LeadSettingsUser {
@@ -122,6 +148,8 @@ export interface LeadSettingsUser {
   aliases: string[]
   /** The user's EBMS SALESMAN codes (set on the user), shown for reference. */
   salesmen: string[]
+  /** The rep's EBMS worker id (PYEMP.ID), to read their clock-in. */
+  ebms_worker: string
 }
 
 export interface LeadSubmissionRow {
@@ -165,6 +193,12 @@ export interface LeadSettings {
   lost_reasons: string[]
   /** Next dates and Lost reasons are written to the EBMS proposals. Superadmin-only switch. */
   ebms_write_back: boolean
+  /** Every new lead becomes an EBMS customer (writes ARCUST). Superadmin-only switch. */
+  ebms_customers: boolean
+  /** '' = no clock-ins: every rep in the rotation takes leads. */
+  clock_source: '' | 'ebms'
+  /** An existing customer's rep who is clocked out: keeps the lead, or it goes round. */
+  customer_rep_away: 'keep' | 'rotation'
   users: LeadSettingsUser[]
   inbound: LeadInbound
 }
@@ -198,6 +232,7 @@ export interface CreateLeadPayload extends NextContact {
   contact_kind?: ContactKind
   arcust_autoid?: string
   customer_id?: string
+  value?: string
 }
 
 export interface LogContactPayload extends NextContact {
@@ -221,7 +256,11 @@ export type UpdateLeadPayload = Partial<
     | 'zip'
     | 'standing_note'
   >
->
+> & {
+  status?: LeadStage
+  /** Dollars; '' clears it. */
+  value?: string
+}
 
 /** A 409 on create/reopen/edit: the person already has an open lead. `id`
  * only when the caller may open it. */
