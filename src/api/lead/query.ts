@@ -71,5 +71,7 @@ export const getLeadDirectoryQuery = (q: string, projectId?: number | null) =>
 export const getLeadShiftQuery = (projectId?: number | null) =>
   queryOptions({
     queryKey: LEAD_QUERY_KEYS.shift(projectId),
-    queryFn: () => leadService.shift(projectId)
+    queryFn: () => leadService.shift(projectId),
+    // The shift ends at midnight on the server; a page left open follows.
+    refetchInterval: 5 * 60_000
   })
