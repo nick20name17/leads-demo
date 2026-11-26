@@ -28,6 +28,7 @@ import { useAuth } from '@/providers/auth'
 import { AskedCard, ContactCard, HistoryCard, StandingNote } from '../-components/lead-panels'
 import { STATUS_META, formatDay, formatNext, isOpenStatus } from '../-components/lead-format'
 import { LogContactCard } from '../-components/log-contact-card'
+import { CustomerChoiceCard } from '../-components/customer-choice-card'
 import { PipelineCard } from '../-components/pipeline-card'
 import { RetryButton } from '../-components/retry-button'
 
@@ -250,6 +251,7 @@ function LeadPage() {
               <HistoryCard lead={lead} />
             </div>
             <div className='flex min-w-0 flex-col gap-3'>
+              <CustomerChoiceCard lead={lead} projectId={projectId} />
               <PipelineCard lead={lead} projectId={projectId} />
               <ContactCard lead={lead} projectId={projectId} />
               <StandingNote lead={lead} projectId={projectId} />

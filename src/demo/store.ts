@@ -12,6 +12,7 @@ import type {
   LeadPerson,
   LeadRow,
   LeadSettings,
+  LeadShift,
   LeadStage,
   LeadStatus,
   LeadTeamRow,
@@ -27,7 +28,7 @@ import { CUSTOMERS, REPS, type DemoLead, repName, seedLeads, seedSettings } from
  * leads; Today is new, overdue, no next date, then due today.
  */
 
-const STORAGE = 'leads-demo:v2'
+const STORAGE = 'leads-demo:v3'
 const USER_STORAGE = 'leads-demo:user'
 const OPEN: LeadStatus[] = ['new', 'working', 'quoted', 'deciding', 'waiting']
 const STAGES: LeadStage[] = ['working', 'quoted', 'deciding', 'waiting']
@@ -43,7 +44,11 @@ const SOURCE_LABELS: Record<DemoLead['source'], string> = {
   backfill: 'Open EBMS quote'
 }
 
-type Settings = ReturnType<typeof seedSettings> & { workers?: Record<number, string> }
+type Settings = ReturnType<typeof seedSettings> & {
+  workers?: Record<number, string>
+  /** user id → end of their shift (clock_source 'app'). */
+  shifts?: Record<number, string>
+}
 interface State {
   leads: DemoLead[]
   settings: Settings
@@ -197,6 +202,7 @@ const detail = (l: DemoLead): LeadDetail => ({
   arcust_autoid: l.arcust_autoid,
   customer_id: l.customer_id,
   customer_salesman: l.customer_salesman ?? '',
+  customer_choices: l.arcust_autoid ? [] : (l.customer_choices ?? []),
   events: [...l.events].sort((a, b) => b.at.localeCompare(a.at) || b.id - a.id),
   proposals: l.proposals,
   submissions: [],
@@ -487,6 +493,45 @@ export const demoApi = {
     return reply(detail(l))
   },
 
+  pickCustomer: (
+    id: number,
+    choice: { arcust_autoid: string } | { none: true }
+  ): Promise<LeadDetail> => {
+    const l = find(id)
+    if (!l) return notFound()
+    const found = l.arcust_autoid ? [] : (l.customer_choices ?? [])
+    if (!found.length) return refuse(400, { detail: "There's no customer to pick for this lead." })
+    if ('none' in choice) {
+      addEvent(l, 'customer_not_created', { reason: 'none_of_them' })
+      l.customer_choices = []
+    } else {
+      const c = found.find(x => x.autoid === choice.arcust_autoid)
+      if (!c) return refuse(400, { detail: 'Pick one of the customers listed.' })
+      l.arcust_autoid = c.autoid
+      l.customer_id = c.id
+      l.customer_salesman = c.salesman
+      l.customer_choices = []
+      addEvent(l, 'customer_linked', { how: 'picked', customer_id: c.id, name: c.name })
+    }
+    save()
+    return reply(detail(l))
+  },
+
+  shift: (): Promise<LeadShift> => reply(shiftOf(me().id)),
+
+  setShift: (on: boolean): Promise<LeadShift> => {
+    if (state.settings.clock_source !== 'app')
+      return refuse(400, { detail: "This project doesn't take shifts in ebms.app." })
+    state.settings.shifts ??= {}
+    if (on) {
+      const midnight = new Date()
+      midnight.setHours(24, 0, 0, 0)
+      state.settings.shifts[me().id] = midnight.toISOString()
+    } else delete state.settings.shifts[me().id]
+    save()
+    return reply(shiftOf(me().id))
+  },
+
   reopen: (id: number): Promise<LeadDetail> => {
     const l = find(id)
     if (!l) return notFound()
@@ -619,6 +664,12 @@ export const demoApi = {
     save()
     return reply(settingsPayload())
   }
+}
+
+const shiftOf = (userId: number): LeadShift => {
+  const until = state.settings.shifts?.[userId] ?? null
+  const on = !!until && until > new Date().toISOString()
+  return { clock_source: state.settings.clock_source ?? '', on_shift: on, until: on ? until : null }
 }
 
 const settingsPayload = (): LeadSettings => {

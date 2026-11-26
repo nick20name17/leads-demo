@@ -18,7 +18,9 @@ export const LEAD_QUERY_KEYS = {
   settings: (projectId?: number | null) =>
     [...LEAD_QUERY_KEYS.all(), 'settings', projectId ?? null] as const,
   directory: (q: string, projectId?: number | null) =>
-    [...LEAD_QUERY_KEYS.all(), 'directory', q, projectId ?? null] as const
+    [...LEAD_QUERY_KEYS.all(), 'directory', q, projectId ?? null] as const,
+  shift: (projectId?: number | null) =>
+    [...LEAD_QUERY_KEYS.all(), 'shift', projectId ?? null] as const
 }
 
 export const getLeadsQuery = (projectId: number | null | undefined, filters: LeadListParams) =>
@@ -64,4 +66,10 @@ export const getLeadDirectoryQuery = (q: string, projectId?: number | null) =>
     queryFn: () => leadService.directory(q, projectId),
     enabled: q.trim().length >= 2,
     staleTime: 30_000
+  })
+
+export const getLeadShiftQuery = (projectId?: number | null) =>
+  queryOptions({
+    queryKey: LEAD_QUERY_KEYS.shift(projectId),
+    queryFn: () => leadService.shift(projectId)
   })

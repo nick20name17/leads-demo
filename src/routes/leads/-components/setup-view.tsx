@@ -141,14 +141,15 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
       <section>
         <h2 className='text-[14px] font-semibold'>Clock-ins</h2>
         <p className='mt-0.5 max-w-prose text-[13px] text-pretty text-text-tertiary'>
-          With a time clock, a new lead only goes to a rep who is clocked in. A lead that comes in
+          With clock-ins, a new lead only goes to a rep who is clocked in. A lead that comes in
           while nobody is waits, unassigned, and goes to the first rep who clocks in.
         </p>
         <Choices
           value={draft.clock_source}
           options={[
             ['', 'Not used: every rep switched on takes leads'],
-            ['ebms', 'EBMS time clock']
+            ['ebms', 'EBMS time clock'],
+            ['app', 'On shift in ebms.app: reps switch it on, it turns off at midnight']
           ]}
           onChange={clock_source => setDraft({ ...draft, clock_source })}
         />
@@ -160,7 +161,7 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
             <Choices
               value={draft.customer_rep_away}
               options={[
-                ['keep', 'Still goes to their rep'],
+                ['keep', 'Still goes to their rep, unless they have been out 3 days or more'],
                 ['rotation', 'Goes to a rep who is clocked in']
               ]}
               onChange={customer_rep_away => setDraft({ ...draft, customer_rep_away })}
@@ -175,7 +176,7 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
           The rotation goes down this list in order. Aliases are the other names customers use for a
           rep ("Joe", a full name in ShedPro notes), comma-separated. EBMS salesman codes come from
           each user's profile.
-          {draft.clock_source &&
+          {draft.clock_source === 'ebms' &&
             ' The worker ID is the rep’s EBMS employee ID, for their clock-in.'}
         </p>
         <div className='mt-2 overflow-hidden rounded-lg border border-border'>
@@ -208,7 +209,7 @@ const SetupForm = ({ initial, projectId }: { initial: LeadSettings; projectId: n
                   </div>
                 </div>
               </div>
-              {draft.clock_source && (
+              {draft.clock_source === 'ebms' && (
                 <Input
                   value={u.ebms_worker}
                   placeholder='Worker ID'

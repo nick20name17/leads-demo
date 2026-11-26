@@ -79,6 +79,13 @@ export interface LeadEvent {
   data: Record<string, unknown>
 }
 
+export interface LeadCustomerChoice {
+  autoid: string
+  id: string
+  name: string
+  salesman: string
+}
+
 export interface LeadDetail extends LeadRow {
   street: string
   zip: string
@@ -88,6 +95,8 @@ export interface LeadDetail extends LeadRow {
   customer_id: string
   /** The linked EBMS customer's SALESMAN code. */
   customer_salesman: string
+  /** More than one EBMS customer matched: the rep picks one, or none of them. */
+  customer_choices: LeadCustomerChoice[]
   events: LeadEvent[]
   proposals: { arqt_autoid: string; quote: string; quoted_on: string | null }[]
   submissions: LeadSubmissionRow[]
@@ -195,12 +204,19 @@ export interface LeadSettings {
   ebms_write_back: boolean
   /** Every new lead becomes an EBMS customer (writes ARCUST). Superadmin-only switch. */
   ebms_customers: boolean
-  /** '' = no clock-ins: every rep in the rotation takes leads. */
-  clock_source: '' | 'ebms'
+  /** '' = no clock-ins: every rep in the rotation takes leads. 'app' = reps press On shift. */
+  clock_source: '' | 'ebms' | 'app'
   /** An existing customer's rep who is clocked out: keeps the lead, or it goes round. */
   customer_rep_away: 'keep' | 'rotation'
   users: LeadSettingsUser[]
   inbound: LeadInbound
+}
+
+/** The user's own "On shift" (clock_source 'app'). Ends at their midnight. */
+export interface LeadShift {
+  clock_source: LeadSettings['clock_source']
+  on_shift: boolean
+  until: string | null
 }
 
 export interface LeadListParams {

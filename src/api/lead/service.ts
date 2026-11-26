@@ -23,6 +23,13 @@ export const leadService = {
   logContact: (id: number, payload: LogContactPayload, _projectId?: number | null) =>
     demoApi.logContact(id, payload),
   reopen: (id: number, _projectId?: number | null) => demoApi.reopen(id),
+  pickCustomer: (
+    id: number,
+    choice: { arcust_autoid: string } | { none: true },
+    _projectId?: number | null
+  ) => demoApi.pickCustomer(id, choice),
+  shift: (_projectId?: number | null) => demoApi.shift(),
+  setShift: (on: boolean, _projectId?: number | null) => demoApi.setShift(on),
   reassign: (leadIds: number[], ownerId: number | null, _projectId?: number | null) =>
     demoApi.reassign(leadIds, ownerId),
   directory: (q: string, _projectId?: number | null) => demoApi.directory(q),

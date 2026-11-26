@@ -219,8 +219,8 @@ export const describeEvent = (event: LeadEvent): string => {
         ? `Another website form (${web.toLowerCase()}) from this person`
         : 'Another enquiry from this person'
     case 'customer_linked':
-      return `Matched EBMS customer ${str(d.customer_id)}${d.name ? ` (${str(d.name)})` : ''} by ${
-        d.how === 'email' ? 'email' : 'phone'
+      return `Matched EBMS customer ${str(d.customer_id)}${d.name ? ` (${str(d.name)})` : ''} ${
+        d.how === 'picked' ? 'by hand' : d.how === 'email' ? 'by email' : 'by phone'
       }`
     case 'customer_created':
       return `New EBMS customer ${str(d.customer_id)} created`
@@ -231,8 +231,9 @@ export const describeEvent = (event: LeadEvent): string => {
           : []
         return `Not linked to EBMS: more than one customer has this phone or email${
           found.length ? ` (${found.join(', ')})` : ''
-        }. Pick one in EBMS.`
+        }. Pick one on this lead.`
       }
+      if (d.reason === 'none_of_them') return 'None of the EBMS customers found is this person'
       if (d.reason === 'no_name') return 'No EBMS customer created: the lead has no name'
       return 'No EBMS customer created: EBMS refused it. Add the customer in EBMS.'
     }

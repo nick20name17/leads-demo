@@ -13,6 +13,7 @@ import { useAuth } from '@/providers/auth'
 
 import { LeadRowItem } from './lead-row'
 import { RetryButton } from './retry-button'
+import { ShiftToggle } from './shift-toggle'
 
 const GROUPS: { bucket: string; label: string; red?: boolean }[] = [
   { bucket: 'new', label: 'New leads: call these first' },
@@ -95,6 +96,7 @@ export const TodayView = ({ projectId }: { projectId: number | null }) => {
 
   return (
     <div className='pb-8'>
+      <ShiftToggle projectId={projectId} />
       <div className='mt-4 flex flex-col gap-3 rounded-lg border border-border p-4 sm:flex-row sm:items-end sm:justify-between'>
         <div>
           <div className='text-[12px] text-text-tertiary'>{dateLabel}</div>

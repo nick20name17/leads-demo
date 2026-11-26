@@ -36,6 +36,8 @@ export interface DemoLead {
   /** Dollars as a decimal string, or null. */
   value?: string | null
   pooled?: boolean
+  /** Two EBMS customers matched (Q21): the rep picks one, or none. */
+  customer_choices?: { autoid: string; id: string; name: string; salesman: string }[]
   proposals: { arqt_autoid: string; quote: string; quoted_on: string | null }[]
   events: LeadEvent[]
 }
@@ -380,6 +382,19 @@ export const seedLeads = (): DemoLead[] => {
       l.status = stage
     }
   }
+
+  // Q21: two EBMS customers have Jordan's phone, so the rep picks one.
+  const jordan = leads[0]!
+  jordan.customer_choices = [
+    { autoid: 'DEMOCUST11', id: 'ELLIS01', name: 'Jordan Ellis', salesman: 'ALEX' },
+    { autoid: 'DEMOCUST12', id: 'ELLIS02', name: 'Jordan & Kim Ellis', salesman: 'MAYA' }
+  ]
+  jordan.events.unshift(
+    ev('customer_not_created', at(0, 8, 43), {
+      reason: 'ambiguous',
+      customers: jordan.customer_choices
+    })
+  )
 
   // Two closed leads, so the closed filters and "previous leads" have data.
   const won = base(seeds.length + 1, {
